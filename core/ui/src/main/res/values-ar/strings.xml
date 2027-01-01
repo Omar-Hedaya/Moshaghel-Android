@@ -930,4 +930,26 @@
     <string name="capture_countdown_3s">3 ثوان</string>
     <string name="capture_battery_exempt_yes">مستثنى من توفير البطارية ✓</string>
     <string name="capture_battery_exempt_no">توفير البطارية مفعّل — اضغط للاستثناء</string>
+    <string name="sleep_timer_end_chapter">نهاية الفصل</string>
+    <string name="smart_pip_title">صورة داخل صورة</string>
+    <string name="smart_pip_corner_label">زاوية النافذة الافتراضية</string>
+    <string name="smart_pip_enter">تفعيل النافذة العائمة</string>
+    <string name="pip_corner_top_start">أعلى البداية</string>
+    <string name="pip_corner_top_end">أعلى النهاية</string>
+    <string name="pip_corner_bottom_start">أسفل البداية</string>
+    <string name="pip_corner_bottom_end">أسفل النهاية</string>
+    <string name="subtitle_search_title">بحث في الترجمة</string>
+    <string name="subtitle_search_hint">ابحث عن كلمة أو عبارة…</string>
+    <string name="subtitle_search_no_file">لم يُعثر على ملف ترجمة مرافق.</string>
+    <string name="subtitle_search_no_results">لا توجد نتائج مطابقة.</string>
+    <string name="video_notes_title">ملاحظات الفيديو</string>
+    <string name="video_notes_hint">اكتب ملاحظة لهذا التوقيت…</string>
+    <string name="video_notes_add">إضافة ملاحظة</string>
+    <string name="video_notes_empty">لا توجد ملاحظات محفوظة لهذا الفيديو بعد.</string>
+    <string name="extra_dim_title">تعتيم إضافي ليلي</string>
+    <string name="extra_dim_percent">التعتيم: %1$d%%</string>
+    <string name="up_next_label">التالي</string>
+    <string name="hold_speed_boost_title">سرعة الضغط المطوّل</string>
+    <string name="local_snapshot_title">نسخة محلية سريعة</string>
+    <string name="local_snapshot_exported">تم تصدير النسخة المحلية للمشاركة</string>
 </resources>

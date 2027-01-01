@@ -909,4 +909,26 @@
     <string name="capture_countdown_3s">3 seconds</string>
     <string name="capture_battery_exempt_yes">Battery optimization: Excluded</string>
     <string name="capture_battery_exempt_no">Battery optimization: Tap to exclude</string>
+    <string name="sleep_timer_end_chapter">End of chapter</string>
+    <string name="smart_pip_title">Smart PiP</string>
+    <string name="smart_pip_corner_label">Default PiP corner</string>
+    <string name="smart_pip_enter">Enter PiP</string>
+    <string name="pip_corner_top_start">Top start</string>
+    <string name="pip_corner_top_end">Top end</string>
+    <string name="pip_corner_bottom_start">Bottom start</string>
+    <string name="pip_corner_bottom_end">Bottom end</string>
+    <string name="subtitle_search_title">Search subtitles</string>
+    <string name="subtitle_search_hint">Search words or phrases…</string>
+    <string name="subtitle_search_no_file">No matching sidecar subtitle file found.</string>
+    <string name="subtitle_search_no_results">No matching cues found.</string>
+    <string name="video_notes_title">Video notes</string>
+    <string name="video_notes_hint">Write a note for this moment…</string>
+    <string name="video_notes_add">Add note</string>
+    <string name="video_notes_empty">No notes saved for this video yet.</string>
+    <string name="extra_dim_title">Extra-dim overlay</string>
+    <string name="extra_dim_percent">Dimming: %1$d%%</string>
+    <string name="up_next_label">Up next</string>
+    <string name="hold_speed_boost_title">Hold-to-speed</string>
+    <string name="local_snapshot_title">Local snapshot</string>
+    <string name="local_snapshot_exported">Snapshot exported and ready to share</string>
 </resources>

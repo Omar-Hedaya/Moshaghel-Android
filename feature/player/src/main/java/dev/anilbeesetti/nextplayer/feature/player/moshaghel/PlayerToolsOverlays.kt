@@ -67,6 +67,7 @@ fun SleepTimerDialog(
     onSelectEndOfVideo: () -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    onSelectEndOfChapter: (() -> Unit)? = null,
 ) {
     var customMinutesText by remember { mutableStateOf("") }
 
@@ -88,6 +89,10 @@ fun SleepTimerDialog(
                         )
 
                         SleepTimerMode.EndOfVideo -> stringResource(R.string.sleep_timer_end_short)
+
+                        SleepTimerMode.EndOfChapter -> stringResource(
+                            R.string.sleep_timer_end_chapter,
+                        )
 
                         SleepTimerMode.Off -> ""
                     }
@@ -149,6 +154,17 @@ fun SleepTimerDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.sleep_timer_end_of_video))
+                }
+                if (onSelectEndOfChapter != null) {
+                    FilledTonalButton(
+                        onClick = {
+                            onSelectEndOfChapter()
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = stringResource(R.string.sleep_timer_end_chapter))
+                    }
                 }
 
                 Row(

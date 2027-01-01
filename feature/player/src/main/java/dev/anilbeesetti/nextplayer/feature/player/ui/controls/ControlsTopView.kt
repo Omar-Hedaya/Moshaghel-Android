@@ -122,6 +122,10 @@ fun ControlsTopView(
                             stringResource(R.string.sleep_timer_end_short),
                         )
 
+                        SleepTimerMode.EndOfChapter -> add(
+                            stringResource(R.string.sleep_timer_end_chapter),
+                        )
+
                         SleepTimerMode.Off -> Unit
                     }
                     if (tools.abLoopPoints.pointAMs != null) {

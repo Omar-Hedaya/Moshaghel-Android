@@ -637,6 +637,51 @@ private fun MoreOptionsButtons(
                         onCheckedChange = playerTools::updateHistoryLocked,
                     )
                 }
+                item(key = R.string.smart_pip_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.smart_pip_title),
+                        painter = rememberVectorPainter(NextIcons.Decoder),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SMART_PIP },
+                    )
+                }
+                item(key = R.string.subtitle_search_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.subtitle_search_title),
+                        painter = rememberVectorPainter(NextIcons.Subtitle),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SUBTITLE_SEARCH },
+                    )
+                }
+                item(key = R.string.video_notes_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.video_notes_title),
+                        painter = rememberVectorPainter(NextIcons.Edit),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.VIDEO_NOTES },
+                    )
+                }
+                item(key = R.string.extra_dim_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.extra_dim_title),
+                        painter = rememberVectorPainter(Icons.Rounded.BrightnessLow),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.EXTRA_DIM },
+                    )
+                }
+                item(key = R.string.hold_speed_boost_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.hold_speed_boost_title),
+                        painter = rememberVectorPainter(NextIcons.FastForward),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.HOLD_SPEED_BOOST },
+                    )
+                }
+                item(key = R.string.local_snapshot_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.local_snapshot_title),
+                        painter = rememberVectorPainter(NextIcons.Share),
+                        onClick = {
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .LocalSnapshotHelper.exportAndShare(context)
+                        },
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

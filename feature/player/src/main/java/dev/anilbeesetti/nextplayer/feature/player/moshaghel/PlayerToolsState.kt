@@ -38,6 +38,7 @@ sealed interface SleepTimerMode {
     data object Off : SleepTimerMode
     data class Countdown(val remainingSeconds: Long) : SleepTimerMode
     data object EndOfVideo : SleepTimerMode
+    data object EndOfChapter : SleepTimerMode
 }
 
 data class AbLoopPoints(
@@ -90,6 +91,11 @@ enum class ActiveToolDialog {
     BACKGROUND_AUDIO,
     SUB_LANG_STYLE,
     DUAL_SUBTITLE,
+    SMART_PIP,
+    SUBTITLE_SEARCH,
+    VIDEO_NOTES,
+    EXTRA_DIM,
+    HOLD_SPEED_BOOST,
 }
 
 @Stable
@@ -101,6 +107,10 @@ class PlayerToolsController(
     var sleepTimerMode by mutableStateOf<SleepTimerMode>(SleepTimerMode.Off)
     var abLoopPoints by mutableStateOf(AbLoopPoints())
     var bookmarks by mutableStateOf<List<VideoBookmark>>(emptyList())
+    var videoNotes by mutableStateOf<List<VideoNote>>(emptyList())
+    var extraDimAlpha by mutableStateOf(0f)
+    var holdSpeedBoost by mutableStateOf(HoldSpeedBoostStore.load(appContext))
+    var upNextDismissed by mutableStateOf(false)
     var activeDialog by mutableStateOf<ActiveToolDialog?>(null)
     var isAudioOnlyDimActive by mutableStateOf(false)
     var isSmartLockActive by mutableStateOf(false)
@@ -191,6 +201,54 @@ class PlayerToolsController(
                 mediaKey = mediaKey,
             )
         }
+        upNextDismissed = false
+        videoNotes = if (mediaKey.isNullOrBlank()) {
+            emptyList()
+        } else {
+            VideoNotesStore.load(
+                context = appContext,
+                mediaKey = mediaKey,
+            )
+        }
+    }
+
+    fun addVideoNote(
+        positionMs: Long,
+        text: String,
+    ): VideoNote? {
+        val key = currentMediaKey ?: return null
+        val saved = VideoNotesStore.add(
+            context = appContext,
+            mediaKey = key,
+            positionMs = positionMs,
+            text = text,
+        )
+        videoNotes = VideoNotesStore.load(
+            context = appContext,
+            mediaKey = key,
+        )
+        return saved
+    }
+
+    fun deleteVideoNote(id: String) {
+        val key = currentMediaKey ?: return
+        VideoNotesStore.delete(
+            context = appContext,
+            mediaKey = key,
+            id = id,
+        )
+        videoNotes = VideoNotesStore.load(
+            context = appContext,
+            mediaKey = key,
+        )
+    }
+
+    fun saveHoldSpeedBoost(speed: Float) {
+        holdSpeedBoost = speed
+        HoldSpeedBoostStore.save(
+            context = appContext,
+            speed = speed,
+        )
     }
 
     fun saveBackgroundAudio(settings: BackgroundAudioSettings) {

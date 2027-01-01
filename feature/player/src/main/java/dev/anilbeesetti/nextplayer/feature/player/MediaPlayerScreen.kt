@@ -528,6 +528,12 @@ internal fun MediaPlayerContent(
                 modifier = Modifier.align(Alignment.TopStart),
             )
         }
+        dev.anilbeesetti.nextplayer.feature.player.moshaghel.AutoPauseOnNoisyEffect(
+            player = player,
+        )
+        dev.anilbeesetti.nextplayer.feature.player.moshaghel.ExtraDimOverlay(
+            dimAlpha = playerTools.extraDimAlpha,
+        )
         androidx.compose.runtime.LaunchedEffect(
             playerTools.audioProfile,
             playerTools.currentMediaUri,
@@ -551,6 +557,9 @@ internal fun MediaPlayerContent(
                 },
                 onSelectEndOfVideo = {
                     playerTools.sleepTimerMode = SleepTimerMode.EndOfVideo
+                },
+                onSelectEndOfChapter = {
+                    playerTools.sleepTimerMode = SleepTimerMode.EndOfChapter
                 },
                 onClear = {
                     playerTools.sleepTimerMode = SleepTimerMode.Off
@@ -735,6 +744,56 @@ internal fun MediaPlayerContent(
             dev.anilbeesetti.nextplayer.feature.player.moshaghel.DualSubtitleDialog(
                 state = playerTools.dualSubtitleState,
                 onSave = { updated -> playerTools.dualSubtitleState = updated },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SMART_PIP -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SmartPipControlsDialog(
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SUBTITLE_SEARCH -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SubtitleSearchDialog(
+                mediaUri = playerTools.currentMediaUri,
+                onJumpToMs = { pos ->
+                    if (player.isCurrentMediaItemSeekable) player.seekTo(pos)
+                },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.VIDEO_NOTES -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.VideoNotesDialog(
+                notes = playerTools.videoNotes,
+                currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                onAddNote = { text ->
+                    playerTools.addVideoNote(
+                        positionMs = player.currentPosition.coerceAtLeast(0L),
+                        text = text,
+                    )
+                },
+                onJumpToNote = { pos ->
+                    if (player.isCurrentMediaItemSeekable) player.seekTo(pos)
+                },
+                onDeleteNote = { id -> playerTools.deleteVideoNote(id) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.EXTRA_DIM -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.ExtraDimDialog(
+                currentAlpha = playerTools.extraDimAlpha,
+                onAlphaChange = { alpha -> playerTools.extraDimAlpha = alpha },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.HOLD_SPEED_BOOST -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.HoldSpeedBoostDialog(
+                currentSpeed = playerTools.holdSpeedBoost,
+                onSelectSpeed = { speed -> playerTools.saveHoldSpeedBoost(speed) },
                 onDismiss = { playerTools.activeDialog = null },
             )
         }
