@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.core.common.storage
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +22,7 @@ class MoshaghelStorageManagerTest {
 
     @Test
     fun resolveUniqueFileAppendsNumericSuffixOnCollision() {
-        val tempDir = createTempDir(prefix = "moshaghel_storage_test")
+        val tempDir = createTempDirectory(prefix = "moshaghel_storage_test").toFile()
         try {
             File(tempDir, "clip.mp4").writeText("a")
             File(tempDir, "clip_1.mp4").writeText("b")
