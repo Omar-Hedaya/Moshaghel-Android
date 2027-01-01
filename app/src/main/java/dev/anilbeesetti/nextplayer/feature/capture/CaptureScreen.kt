@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.format.Formatter
 import android.widget.Toast
@@ -14,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +34,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -41,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -66,7 +70,10 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun CaptureScreen(
     onPlayVideo: (String) -> Unit,
@@ -82,6 +89,9 @@ fun CaptureScreen(
     var defaultDirPath by remember {
         mutableStateOf(CaptureDirectoryManager.ensureDefaultDirectory(context).absolutePath)
     }
+    var isIgnoringBattery by remember {
+        mutableStateOf(checkIgnoringBatteryOptimizations(context))
+    }
     var showOverlayDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
     var deleteTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
@@ -89,8 +99,23 @@ fun CaptureScreen(
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var pendingScreenshot by remember { mutableStateOf(false) }
 
-    LaunchedEffect(sessionState.lastSavedFile, sessionState.isRecording) {
+    LaunchedEffect(Unit) {
+        CaptureDirectoryManager.cleanupStaleTempFiles(context)
+        isIgnoringBattery = checkIgnoringBatteryOptimizations(context)
+    }
+
+    LaunchedEffect(
+        sessionState.lastSavedFile,
+        sessionState.isRecording,
+    ) {
         capturedItems = CaptureDirectoryManager.listCapturedItems(context)
+        isIgnoringBattery = checkIgnoringBatteryOptimizations(context)
+    }
+
+    val batteryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        isIgnoringBattery = checkIgnoringBatteryOptimizations(context)
     }
 
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
@@ -182,7 +207,9 @@ fun CaptureScreen(
 
     fun triggerStartRecording() {
         val launchProjection = {
-            if (settings.audioSource == CaptureAudioSource.MIC &&
+            val needsMic = settings.audioSource == CaptureAudioSource.MIC ||
+                settings.audioSource == CaptureAudioSource.BOTH
+            if (needsMic &&
                 ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.RECORD_AUDIO,
@@ -339,47 +366,57 @@ fun CaptureScreen(
                 }
             }
 
+            item(key = "battery_pill") {
+                AssistChip(
+                    onClick = {
+                        if (!isIgnoringBattery &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        ) {
+                            val intent = Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:${context.packageName}"),
+                            )
+                            runCatching { batteryLauncher.launch(intent) }
+                        }
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(
+                                if (isIgnoringBattery) {
+                                    R.string.capture_battery_exempt_yes
+                                } else {
+                                    R.string.capture_battery_exempt_no
+                                },
+                            ),
+                            color = if (isIgnoringBattery) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    },
+                )
+            }
+
             item(key = "settings_divider") {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
             item(key = "settings") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.capture_resolution),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CaptureResolution.entries.forEach { res ->
-                            FilterChip(
-                                selected = settings.resolution == res,
-                                onClick = { updateSettings(settings.copy(resolution = res)) },
-                                label = { Text(text = res.label) },
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.capture_fps),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CaptureFps.entries.forEach { fps ->
-                            FilterChip(
-                                selected = settings.fps == fps,
-                                onClick = { updateSettings(settings.copy(fps = fps)) },
-                                label = { Text(text = "${fps.value} FPS") },
-                            )
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = stringResource(R.string.capture_audio_source),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         listOf(
                             CaptureAudioSource.MUTE to R.string.capture_audio_mute,
                             CaptureAudioSource.MIC to R.string.capture_audio_mic,
                             CaptureAudioSource.INTERNAL to R.string.capture_audio_internal,
+                            CaptureAudioSource.BOTH to R.string.capture_audio_both,
                         ).forEach { (source, labelRes) ->
                             FilterChip(
                                 selected = settings.audioSource == source,
@@ -389,49 +426,105 @@ fun CaptureScreen(
                         }
                     }
                     Text(
-                        text = stringResource(
-                            R.string.capture_bitrate,
-                            settings.bitrateMbps,
-                        ),
+                        text = stringResource(R.string.capture_audio_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Text(
+                        text = stringResource(R.string.capture_resolution),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            4,
-                            8,
-                            12,
-                        ).forEach { mbps ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        CaptureResolution.entries.forEach { res ->
+                            val label = if (res == CaptureResolution.RES_NATIVE) {
+                                stringResource(R.string.capture_res_native)
+                            } else {
+                                res.label
+                            }
                             FilterChip(
-                                selected = settings.bitrateMbps == mbps,
-                                onClick = { updateSettings(settings.copy(bitrateMbps = mbps)) },
-                                label = { Text(text = "${mbps} Mbps") },
+                                selected = settings.resolution == res,
+                                onClick = { updateSettings(settings.copy(resolution = res)) },
+                                label = { Text(text = label) },
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+
+                    Text(
+                        text = stringResource(R.string.capture_orientation),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(text = stringResource(R.string.capture_countdown_toggle))
-                        Switch(
-                            checked = settings.countdownEnabled,
-                            onCheckedChange = {
-                                updateSettings(settings.copy(countdownEnabled = it))
-                            },
-                        )
+                        listOf(
+                            CaptureOrientation.AUTO to R.string.capture_orient_auto,
+                            CaptureOrientation.PORTRAIT to R.string.capture_orient_portrait,
+                            CaptureOrientation.LANDSCAPE to R.string.capture_orient_landscape,
+                        ).forEach { (orient, labelRes) ->
+                            FilterChip(
+                                selected = settings.orientation == orient,
+                                onClick = { updateSettings(settings.copy(orientation = orient)) },
+                                label = { Text(text = stringResource(labelRes)) },
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+
+                    Text(
+                        text = stringResource(R.string.capture_fps),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(text = stringResource(R.string.capture_hide_on_record))
-                        Switch(
-                            checked = settings.hideOnRecord,
-                            onCheckedChange = {
-                                updateSettings(settings.copy(hideOnRecord = it))
-                            },
+                        CaptureFps.entries.forEach { fps ->
+                            FilterChip(
+                                selected = settings.fps == fps,
+                                onClick = { updateSettings(settings.copy(fps = fps)) },
+                                label = { Text(text = "${fps.value} fps") },
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.capture_quality),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            CaptureQuality.STANDARD to R.string.capture_quality_standard,
+                            CaptureQuality.HIGH to R.string.capture_quality_high,
+                        ).forEach { (quality, labelRes) ->
+                            FilterChip(
+                                selected = settings.quality == quality,
+                                onClick = { updateSettings(settings.copy(quality = quality)) },
+                                label = { Text(text = stringResource(labelRes)) },
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.capture_countdown_toggle),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = !settings.countdownEnabled,
+                            onClick = { updateSettings(settings.copy(countdownEnabled = false)) },
+                            label = { Text(text = stringResource(R.string.capture_countdown_off)) },
+                        )
+                        FilterChip(
+                            selected = settings.countdownEnabled,
+                            onClick = { updateSettings(settings.copy(countdownEnabled = true)) },
+                            label = { Text(text = stringResource(R.string.capture_countdown_3s)) },
                         )
                     }
                 }
@@ -670,4 +763,10 @@ fun CaptureScreen(
             },
         )
     }
+}
+
+private fun checkIgnoringBatteryOptimizations(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+    return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(false)
 }

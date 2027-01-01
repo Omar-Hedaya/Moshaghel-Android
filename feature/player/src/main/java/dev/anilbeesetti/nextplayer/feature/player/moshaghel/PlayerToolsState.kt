@@ -201,7 +201,7 @@ class PlayerToolsController(
         )
     }
 
-    fun setHistoryLocked(locked: Boolean) {
+    fun updateHistoryLocked(locked: Boolean) {
         isHistoryLocked = locked
         SessionHistoryLockStore.setHistoryLocked(
             context = appContext,

@@ -634,7 +634,7 @@ private fun MoreOptionsButtons(
                         label = stringResource(R.string.session_history_lock),
                         checked = playerTools.isHistoryLocked,
                         enabled = true,
-                        onCheckedChange = playerTools::setHistoryLocked,
+                        onCheckedChange = playerTools::updateHistoryLocked,
                     )
                 }
             }

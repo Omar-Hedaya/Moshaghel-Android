@@ -895,4 +895,18 @@
     <string name="capture_overlay_desc">Allow display over other apps to show the floating capture bubble during playback or outside the app.</string>
     <string name="capture_overlay_grant">Grant permission</string>
     <string name="capture_overlay_denied">Overlay permission denied — you can still record from this tab.</string>
+    <string name="capture_audio_both">Internal + Mic</string>
+    <string name="capture_audio_note">Internal audio requires Android 10+ and may be blocked by apps that opt out of playback capture.</string>
+    <string name="capture_res_native">Native</string>
+    <string name="capture_orientation">Orientation</string>
+    <string name="capture_orient_auto">Auto</string>
+    <string name="capture_orient_portrait">Portrait</string>
+    <string name="capture_orient_landscape">Landscape</string>
+    <string name="capture_quality">Video quality (Bitrate)</string>
+    <string name="capture_quality_standard">Standard</string>
+    <string name="capture_quality_high">High</string>
+    <string name="capture_countdown_off">None</string>
+    <string name="capture_countdown_3s">3 seconds</string>
+    <string name="capture_battery_exempt_yes">Battery optimization: Excluded</string>
+    <string name="capture_battery_exempt_no">Battery optimization: Tap to exclude</string>
 </resources>

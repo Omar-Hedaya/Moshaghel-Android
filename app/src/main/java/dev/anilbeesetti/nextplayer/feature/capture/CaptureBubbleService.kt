@@ -218,10 +218,22 @@ class CaptureBubbleService : Service() {
                         isExpanded = !isExpanded
                         strip.visibility = if (isExpanded) View.VISIBLE else View.GONE
                     }
+                    val safeLeft = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        container.rootWindowInsets?.displayCutout?.safeInsetLeft ?: 0
+                    } else {
+                        0
+                    }
+                    val safeRight = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        container.rootWindowInsets?.displayCutout?.safeInsetRight ?: 0
+                    } else {
+                        0
+                    }
                     lp.x = computeDockX(
                         currentX = lp.x,
                         screenWidth = resources.displayMetrics.widthPixels,
                         bubbleWidth = container.width.takeIf { it > 0 } ?: sizePx,
+                        safeInsetLeft = safeLeft,
+                        safeInsetRight = safeRight,
                     )
                     runCatching {
                         wm.updateViewLayout(
@@ -291,12 +303,14 @@ class CaptureBubbleService : Service() {
             currentX: Int,
             screenWidth: Int,
             bubbleWidth: Int,
+            safeInsetLeft: Int = 0,
+            safeInsetRight: Int = 0,
         ): Int {
             val mid = (screenWidth - bubbleWidth) / 2
             return if (currentX <= mid) {
-                0
+                safeInsetLeft.coerceAtLeast(0)
             } else {
-                (screenWidth - bubbleWidth).coerceAtLeast(0)
+                (screenWidth - bubbleWidth - safeInsetRight).coerceAtLeast(safeInsetLeft)
             }
         }
     }

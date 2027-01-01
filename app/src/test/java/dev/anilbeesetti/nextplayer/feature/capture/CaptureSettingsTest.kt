@@ -20,21 +20,48 @@ class CaptureSettingsTest {
     }
 
     @Test
-    fun bubbleDockSnapsToNearestEdge() {
+    fun dimensionsAlignToMultipleOf16() {
+        val (w, h) = CaptureDirectoryManager.resolveDimensions(
+            resolution = CaptureResolution.RES_1080P,
+            orientation = CaptureOrientation.PORTRAIT,
+            displayWidth = 1080,
+            displayHeight = 2400,
+        )
+        assertEquals(0, w % 16)
+        assertEquals(0, h % 16)
+        assertTrue(h > w)
+
+        val (lw, lh) = CaptureDirectoryManager.resolveDimensions(
+            resolution = CaptureResolution.RES_2K_1440P,
+            orientation = CaptureOrientation.LANDSCAPE,
+            displayWidth = 1080,
+            displayHeight = 2400,
+        )
+        assertEquals(0, lw % 16)
+        assertEquals(0, lh % 16)
+        assertTrue(lw > lh)
+    }
+
+    @Test
+    fun bubbleDockRespectsDisplayCutoutInsets() {
         assertEquals(
-            0,
+            48,
             CaptureBubbleService.computeDockX(
                 currentX = 120,
                 screenWidth = 1080,
                 bubbleWidth = 100,
+                safeInsetLeft = 48,
+                safeInsetRight = 24,
             ),
         )
         assertEquals(
-            980,
+            956,
             CaptureBubbleService.computeDockX(
                 currentX = 750,
                 screenWidth = 1080,
                 bubbleWidth = 100,
+                safeInsetLeft = 48,
+                safeInsetRight = 24,
             ),
         )
     }

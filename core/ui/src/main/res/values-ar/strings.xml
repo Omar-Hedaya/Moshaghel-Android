@@ -916,4 +916,18 @@
     <string name="capture_overlay_desc">اسمح بالظهور فوق التطبيقات الأخرى لعرض فقاعة التسجيل والتصوير العائمة أثناء التشغيل أو خارج التطبيق.</string>
     <string name="capture_overlay_grant">منح الإذن</string>
     <string name="capture_overlay_denied">تم رفض الإذن — يمكنك التسجيل مباشرة من هذا التبويب.</string>
+    <string name="capture_audio_both">داخلي + مايك</string>
+    <string name="capture_audio_note">يتطلب الصوت الداخلي أندرويد 10+ وقد تمنعه بعض التطبيقات لأسباب الحماية.</string>
+    <string name="capture_res_native">أصلي</string>
+    <string name="capture_orientation">اتجاه التسجيل</string>
+    <string name="capture_orient_auto">تلقائي</string>
+    <string name="capture_orient_portrait">بالطول</string>
+    <string name="capture_orient_landscape">بالعرض</string>
+    <string name="capture_quality">جودة الفيديو (Bitrate)</string>
+    <string name="capture_quality_standard">عادي</string>
+    <string name="capture_quality_high">عالي</string>
+    <string name="capture_countdown_off">بدون</string>
+    <string name="capture_countdown_3s">3 ثوان</string>
+    <string name="capture_battery_exempt_yes">مستثنى من توفير البطارية ✓</string>
+    <string name="capture_battery_exempt_no">توفير البطارية مفعّل — اضغط للاستثناء</string>
 </resources>
