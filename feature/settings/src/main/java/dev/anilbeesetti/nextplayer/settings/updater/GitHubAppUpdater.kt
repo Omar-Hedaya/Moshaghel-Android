@@ -1,0 +1,318 @@
+package dev.anilbeesetti.nextplayer.settings.updater
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+private const val LATEST_RELEASE_URL =
+    "https://api.github.com/repos/Omar-Hedaya/Moshaghel-Android/releases/latest"
+private const val USER_AGENT = "Moshaghel-Android"
+private const val CONNECT_TIMEOUT_MS = 10_000
+private const val READ_TIMEOUT_MS = 30_000
+private const val MAX_REDIRECTS = 5
+private const val BUFFER_SIZE = 8 * 1024
+
+@Serializable
+data class GitHubRelease(
+    @SerialName("tag_name")
+    val tagName: String,
+    val name: String? = null,
+    val body: String? = null,
+    @SerialName("html_url")
+    val htmlUrl: String = "",
+    val assets: List<GitHubAsset> = emptyList(),
+)
+
+@Serializable
+data class GitHubAsset(
+    val name: String,
+    @SerialName("browser_download_url")
+    val downloadUrl: String,
+    val size: Long = 0L,
+)
+
+data class AvailableUpdate(
+    val release: GitHubRelease,
+    val apkAsset: GitHubAsset,
+)
+
+sealed interface UpdateCheckResult {
+    data class UpdateAvailable(val update: AvailableUpdate) : UpdateCheckResult
+    data class UpToDate(val currentVersion: String) : UpdateCheckResult
+    data class Error(val throwable: Throwable) : UpdateCheckResult
+}
+
+data class DownloadProgress(
+    val bytesDownloaded: Long,
+    val totalBytes: Long,
+) {
+    val fraction: Float?
+        get() = if (totalBytes > 0L) {
+            (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
+        }
+}
+
+object GitHubAppUpdater {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun checkForUpdate(
+        currentVersionName: String,
+        releaseApiUrl: String = LATEST_RELEASE_URL,
+        supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        try {
+            val connection = openConnectionFollowingRedirects(
+                urlString = releaseApiUrl,
+                accept = "application/vnd.github+json",
+            )
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                connection.disconnect()
+                return@withContext UpdateCheckResult.Error(
+                    IllegalStateException("GitHub API returned HTTP $responseCode"),
+                )
+            }
+            val responseBody = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+
+            val release = json.decodeFromString<GitHubRelease>(responseBody)
+            if (!isNewerVersion(remoteTag = release.tagName, currentVersion = currentVersionName)) {
+                return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
+            }
+            val apkAsset = selectApkAsset(
+                assets = release.assets,
+                supportedAbis = supportedAbis,
+            ) ?: return@withContext UpdateCheckResult.Error(
+                IllegalStateException("No APK asset found in release ${release.tagName}"),
+            )
+
+            UpdateCheckResult.UpdateAvailable(
+                update = AvailableUpdate(release = release, apkAsset = apkAsset),
+            )
+        } catch (t: Throwable) {
+            UpdateCheckResult.Error(t)
+        }
+    }
+
+    suspend fun downloadApk(
+        context: Context,
+        asset: GitHubAsset,
+        onProgress: (DownloadProgress) -> Unit,
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            updatesDir.listFiles()?.forEach { existing -> existing.delete() }
+
+            val sanitizedName = asset.name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val tempFile = File(updatesDir, "$sanitizedName.part")
+            val finalFile = File(updatesDir, sanitizedName)
+
+            val connection = openConnectionFollowingRedirects(
+                urlString = asset.downloadUrl,
+                accept = "application/octet-stream",
+            )
+            try {
+                val responseCode = connection.responseCode
+                if (responseCode !in 200..299) {
+                    throw IllegalStateException("Download failed with HTTP $responseCode")
+                }
+
+                val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: asset.size
+                var bytesDownloaded = 0L
+                var lastReportedPercent = -1
+
+                connection.inputStream.use { input ->
+                    tempFile.outputStream().use { output ->
+                        val buffer = ByteArray(BUFFER_SIZE)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            bytesDownloaded += read
+
+                            val currentPercent = if (totalBytes > 0L) {
+                                ((bytesDownloaded * 100L) / totalBytes).toInt()
+                            } else {
+                                -1
+                            }
+                            if (currentPercent != lastReportedPercent || totalBytes <= 0L) {
+                                lastReportedPercent = currentPercent
+                                onProgress(
+                                    DownloadProgress(
+                                        bytesDownloaded = bytesDownloaded,
+                                        totalBytes = totalBytes,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+
+            if (finalFile.exists()) finalFile.delete()
+            if (!tempFile.renameTo(finalFile)) {
+                tempFile.copyTo(finalFile, overwrite = true)
+                tempFile.delete()
+            }
+            finalFile
+        }
+    }
+
+    fun getCurrentVersionName(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }.getOrDefault("")
+
+    fun canRequestPackageInstalls(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+
+    fun openInstallPermissionSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+
+    fun installApk(context: Context, apkFile: File) {
+        val apkUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            apkFile,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    internal fun selectApkAsset(
+        assets: List<GitHubAsset>,
+        supportedAbis: List<String>,
+    ): GitHubAsset? {
+        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apkAssets.isEmpty()) return null
+
+        // Prefer arm64-v8a when supported, otherwise match device ABI order.
+        val preferredOrder = buildList {
+            if ("arm64-v8a" in supportedAbis) add("arm64-v8a")
+            supportedAbis.forEach { abi -> if (abi !in this) add(abi) }
+        }
+        for (abi in preferredOrder) {
+            apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+        }
+
+        apkAssets.firstOrNull { it.name.contains("universal", ignoreCase = true) }?.let {
+            return it
+        }
+
+        return apkAssets.first()
+    }
+
+    internal fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean {
+        val remote = parseVersion(remoteTag) ?: return false
+        val current = parseVersion(currentVersion) ?: return false
+        return remote > current
+    }
+
+    private fun parseVersion(raw: String): ParsedVersion? {
+        val trimmed = raw.trim().removePrefix("v").removePrefix("V")
+        if (trimmed.isEmpty()) return null
+
+        val parts = trimmed.split("-", limit = 2)
+        val coreNumbers = parts[0]
+            .split(".")
+            .mapNotNull { it.toIntOrNull() }
+        if (coreNumbers.isEmpty()) return null
+
+        val preRelease = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        return ParsedVersion(core = coreNumbers, preRelease = preRelease)
+    }
+
+    private data class ParsedVersion(
+        val core: List<Int>,
+        val preRelease: String?,
+    ) : Comparable<ParsedVersion> {
+        override fun compareTo(other: ParsedVersion): Int {
+            val maxSize = maxOf(core.size, other.core.size)
+            for (i in 0 until maxSize) {
+                val a = core.getOrElse(i) { 0 }
+                val b = other.core.getOrElse(i) { 0 }
+                if (a != b) return a.compareTo(b)
+            }
+
+            // A stable release (no pre-release suffix) is newer than a pre-release.
+            if (preRelease == null && other.preRelease == null) return 0
+            if (preRelease == null) return 1
+            if (other.preRelease == null) return -1
+
+            val aParts = preRelease.split(".")
+            val bParts = other.preRelease.split(".")
+            val maxPreSize = maxOf(aParts.size, bParts.size)
+            for (i in 0 until maxPreSize) {
+                val a = aParts.getOrNull(i) ?: return -1
+                val b = bParts.getOrElse(i) { return 1 }
+                val aNum = a.toIntOrNull()
+                val bNum = b.toIntOrNull()
+                val cmp = when {
+                    aNum != null && bNum != null -> aNum.compareTo(bNum)
+                    else -> a.compareTo(b, ignoreCase = true)
+                }
+                if (cmp != 0) return cmp
+            }
+            return 0
+        }
+    }
+
+    private fun openConnectionFollowingRedirects(
+        urlString: String,
+        accept: String,
+    ): HttpURLConnection {
+        var currentUrl = urlString
+        repeat(MAX_REDIRECTS) {
+            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                requestMethod = "GET"
+                setRequestProperty("Accept", accept)
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            val code = connection.responseCode
+            if (code in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank()) {
+                    throw IllegalStateException("Redirect missing Location header")
+                }
+                currentUrl = URL(URL(currentUrl), location).toString()
+            } else {
+                return connection
+            }
+        }
+        throw IllegalStateException("Too many redirects while fetching $urlString")
+    }
+}

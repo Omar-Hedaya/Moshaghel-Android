@@ -14,7 +14,7 @@ android {
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        applicationId = "dev.anilbeesetti.nextplayer"
+        applicationId = "com.omarhedaya.moshaghel"
         versionCode = 81
         versionName = "0.23.0-nightly.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

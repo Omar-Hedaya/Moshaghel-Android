@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,15 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,6 +37,11 @@ import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusItem
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.feature.settings.BuildConfig
+import dev.anilbeesetti.nextplayer.settings.updater.AvailableUpdate
+import dev.anilbeesetti.nextplayer.settings.updater.GitHubAppUpdater
+import dev.anilbeesetti.nextplayer.settings.updater.UpdateAvailableDialog
+import dev.anilbeesetti.nextplayer.settings.updater.UpdateCheckResult
+import kotlinx.coroutines.launch
 
 data class SettingsOutput(val navigateUp: () -> Unit, val openSetting: (Setting) -> Unit)
 
@@ -55,10 +66,21 @@ fun SettingsScreen(output: SettingsOutput) {
 )
 @Composable
 private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settingRows = remember {
         SettingRow.entries.filter { BuildConfig.DEBUG || it.setting != Setting.DEVELOPER }
     }
     val focusState = rememberRestorableFocusState()
+    var isCheckingForUpdates by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+
+    availableUpdate?.let { update ->
+        UpdateAvailableDialog(
+            update = update,
+            onDismiss = { availableUpdate = null },
+        )
+    }
 
     Scaffold(
         modifier = Modifier.testTag("settings_screen"),
@@ -103,10 +125,54 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                         icon = row.icon,
                         onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
                         isFirstItem = index == 0,
-                        isLastItem = index == settingRows.lastIndex,
+                        isLastItem = false,
                     )
                 }
             }
+            ClickablePreferenceItem(
+                modifier = Modifier.restorableFocusItem(
+                    state = focusState,
+                    "CHECK_FOR_UPDATES",
+                ),
+                title = stringResource(id = R.string.check_for_updates),
+                description = if (isCheckingForUpdates) {
+                    stringResource(id = R.string.checking_for_updates)
+                } else {
+                    stringResource(id = R.string.check_for_updates_description)
+                },
+                icon = NextIcons.Update,
+                enabled = !isCheckingForUpdates,
+                isLastItem = true,
+                onClick = {
+                    if (isCheckingForUpdates) return@ClickablePreferenceItem
+                    isCheckingForUpdates = true
+                    scope.launch {
+                        val currentVersion = GitHubAppUpdater.getCurrentVersionName(context)
+                        when (val result = GitHubAppUpdater.checkForUpdate(currentVersion)) {
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                availableUpdate = result.update
+                            }
+
+                            is UpdateCheckResult.UpToDate -> {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.up_to_date, currentVersion),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+
+                            is UpdateCheckResult.Error -> {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.update_check_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                        isCheckingForUpdates = false
+                    }
+                },
+            )
         }
     }
 }

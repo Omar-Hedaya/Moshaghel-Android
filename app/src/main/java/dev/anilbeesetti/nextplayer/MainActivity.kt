@@ -106,6 +106,10 @@ import dev.anilbeesetti.nextplayer.navigation.openPlaylist
 import dev.anilbeesetti.nextplayer.navigation.playlistNavGraph
 import dev.anilbeesetti.nextplayer.navigation.rememberTopLevelNavState
 import dev.anilbeesetti.nextplayer.navigation.settingsNavGraph
+import dev.anilbeesetti.nextplayer.settings.updater.AvailableUpdate
+import dev.anilbeesetti.nextplayer.settings.updater.GitHubAppUpdater
+import dev.anilbeesetti.nextplayer.settings.updater.UpdateAvailableDialog
+import dev.anilbeesetti.nextplayer.settings.updater.UpdateCheckResult
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -197,6 +201,23 @@ class MainActivity : FragmentActivity() {
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     val navState = rememberTopLevelNavState()
+                    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(value = null) }
+
+                    LaunchedEffect(key1 = Unit) {
+                        val result = GitHubAppUpdater.checkForUpdate(
+                            currentVersionName = BuildConfig.VERSION_NAME,
+                        )
+                        if (result is UpdateCheckResult.UpdateAvailable) {
+                            availableUpdate = result.update
+                        }
+                    }
+
+                    availableUpdate?.let { update ->
+                        UpdateAvailableDialog(
+                            update = update,
+                            onDismiss = { availableUpdate = null },
+                        )
+                    }
 
                     LaunchedEffect(key1 = pendingPlaylistId) {
                         pendingPlaylistId?.let { playlistId ->
