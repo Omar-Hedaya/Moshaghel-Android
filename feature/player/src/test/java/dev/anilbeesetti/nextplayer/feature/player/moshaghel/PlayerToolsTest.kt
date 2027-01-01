@@ -71,5 +71,30 @@ class PlayerToolsTest {
             lines[0],
         )
         assertTrue(lines[1].contains('؛'))
+
+        val technical = "الجودة 1080p في C++ إصدار v1.0.0"
+        val guarded = SubtitleArabicNormalizer.normalizeArabicCueText(technical)
+        assertTrue(guarded.contains("\u20661080p\u2069"))
+        assertTrue(guarded.contains("\u2066C++\u2069"))
+        assertTrue(guarded.contains("\u2066v1.0.0\u2069"))
+    }
+
+    @Test
+    fun `smartSubtitleMatcher scores exact and episode-number matches highest`() {
+        val matches = SmartSubtitleMatcher.scoreCandidates(
+            videoBaseName = "Course.Lecture.03.1080p",
+            candidateNames = listOf(
+                "Course.Lecture.03.1080p.ar.srt",
+                "other_movie.srt",
+                "lecture_03_notes.ass",
+                "Course.Lecture.01.ar.srt",
+            ),
+        )
+
+        assertEquals(
+            "Course.Lecture.03.1080p.ar.srt",
+            matches.first().first,
+        )
+        assertTrue(matches.none { it.first == "other_movie.srt" })
     }
 }

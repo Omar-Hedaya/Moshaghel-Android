@@ -112,6 +112,75 @@ fun BoxScope.SubtitleSelectorView(
                     onDismiss()
                 },
             ) { Text(text = stringResource(R.string.open_subtitle)) }
+            LocalPlayerTools.current?.let { tools ->
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val matchedSubtitles = remember(
+                    tools.currentMediaUri,
+                    show,
+                ) {
+                    if (show) {
+                        dev.anilbeesetti.nextplayer.feature.player.moshaghel.SmartSubtitleMatcher
+                            .findMatches(
+                                context = context,
+                                videoUri = tools.currentMediaUri,
+                            )
+                    } else {
+                        emptyList()
+                    }
+                }
+                if (matchedSubtitles.isNotEmpty()) {
+                    Spacer(modifier = Modifier.size(12.dp))
+                    Text(
+                        text = stringResource(R.string.smart_subtitle_match),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                    )
+                    matchedSubtitles.take(3).forEach { match ->
+                        Spacer(modifier = Modifier.size(6.dp))
+                        FilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val currentItem = player.currentMediaItem
+                                if (currentItem != null) {
+                                    val subConfig = androidx.media3.common.MediaItem
+                                        .SubtitleConfiguration.Builder(match.uri)
+                                        .setLabel(match.fileName)
+                                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                                        .build()
+                                    val updated = currentItem.buildUpon()
+                                        .setSubtitleConfigurations(
+                                            currentItem.localConfiguration
+                                                ?.subtitleConfigurations.orEmpty() + subConfig,
+                                        )
+                                        .build()
+                                    val pos = player.currentPosition
+                                    val wasPlaying = player.isPlaying
+                                    val idx = player.currentMediaItemIndex
+                                    player.replaceMediaItem(
+                                        idx,
+                                        updated,
+                                    )
+                                    player.seekTo(pos)
+                                    if (wasPlaying) player.play()
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.smart_subtitle_loaded,
+                                            match.fileName,
+                                        ),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                onDismiss()
+                            },
+                        ) {
+                            Text(
+                                text = match.fileName,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.size(16.dp))
             DelayInput(
                 value = subtitleOptionsState.delayMilliseconds,

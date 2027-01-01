@@ -78,6 +78,9 @@ enum class ActiveToolDialog {
     AB_LOOP,
     BOOKMARKS,
     TECH_INFO,
+    AUDIO_SWITCHER,
+    SKIP_OFFSETS,
+    WATCH_STATS,
 }
 
 @Stable
@@ -91,13 +94,19 @@ class PlayerToolsController(
     var bookmarks by mutableStateOf<List<VideoBookmark>>(emptyList())
     var activeDialog by mutableStateOf<ActiveToolDialog?>(null)
     var isAudioOnlyDimActive by mutableStateOf(false)
+    var isSmartLockActive by mutableStateOf(false)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),
     )
+    var skipOffsets by mutableStateOf(SkipOffsets())
+    var watchStats by mutableStateOf(WatchStatsStore.load(appContext))
+    var currentMediaUri by mutableStateOf<Uri?>(null)
+    var introSkippedForCurrentMedia = false
 
     private var videoSurfaceRef: WeakReference<View>? = null
     private var currentMediaKey: String? = null
+    private var currentFolderKey: String = "default"
 
     fun attachVideoSurface(view: View?) {
         videoSurfaceRef = view?.let { WeakReference(it) }
@@ -108,7 +117,15 @@ class PlayerToolsController(
     fun updateMediaKey(mediaKey: String?) {
         if (mediaKey == currentMediaKey) return
         currentMediaKey = mediaKey
+        currentMediaUri = mediaKey?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        introSkippedForCurrentMedia = false
         abLoopPoints = AbLoopPoints()
+        currentFolderKey = mediaKey?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
+            ?: "default"
+        skipOffsets = SkipOffsetsStore.load(
+            context = appContext,
+            folderKey = currentFolderKey,
+        )
         bookmarks = if (mediaKey.isNullOrBlank()) {
             emptyList()
         } else {
@@ -117,6 +134,56 @@ class PlayerToolsController(
                 mediaKey = mediaKey,
             )
         }
+    }
+
+    fun saveSkipOffsets(offsets: SkipOffsets) {
+        skipOffsets = offsets
+        SkipOffsetsStore.save(
+            context = appContext,
+            folderKey = currentFolderKey,
+            offsets = offsets,
+        )
+    }
+
+    fun rememberAudioTrack(trackIndex: Int) {
+        val key = currentMediaKey ?: return
+        AudioPreferenceStore.saveTrackIndex(
+            context = appContext,
+            mediaKey = key,
+            trackIndex = trackIndex,
+        )
+    }
+
+    fun getRememberedAudioTrack(): Int? {
+        val key = currentMediaKey ?: return null
+        return AudioPreferenceStore.loadTrackIndex(
+            context = appContext,
+            mediaKey = key,
+        )
+    }
+
+    fun recordWatchSecond(decoderLabel: String) {
+        WatchStatsStore.addSecond(
+            context = appContext,
+            decoderLabel = decoderLabel,
+        )
+        if (activeDialog == ActiveToolDialog.WATCH_STATS) {
+            watchStats = WatchStatsStore.load(appContext)
+        }
+    }
+
+    fun recordCompletedVideo() {
+        WatchStatsStore.incrementCompleted(appContext)
+        watchStats = WatchStatsStore.load(appContext)
+    }
+
+    fun refreshWatchStats() {
+        watchStats = WatchStatsStore.load(appContext)
+    }
+
+    fun resetWatchStats() {
+        WatchStatsStore.reset(appContext)
+        watchStats = WatchStatsStore.load(appContext)
     }
 
     fun addBookmark(
@@ -294,8 +361,13 @@ object SubtitleArabicNormalizer {
     private const val RLE = "\u202B"
     private const val PDF = "\u202C"
     private const val RLM = "\u200F"
+    private const val LRI = "\u2066"
+    private const val PDI = "\u2069"
     private val ARABIC_REGEX = Regex("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]")
     private val DIRECTION_CONTROLS = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+    private val MIXED_LTR_TOKEN = Regex(
+        """https?://\S+|[A-Za-z][A-Za-z0-9_.+#\-/:]*|[vV]?\d+(?:[.,:/\-]\d+)*[A-Za-z%+#]*""",
+    )
 
     fun isEnabled(context: Context): Boolean = context
         .getSharedPreferences(
@@ -354,7 +426,10 @@ object SubtitleArabicNormalizer {
                         '؛',
                     )
                     .trim()
-                "$RLE$RLM$cleaned$RLM$PDF"
+                val guarded = MIXED_LTR_TOKEN.replace(cleaned) { match ->
+                    "$LRI${match.value}$PDI"
+                }
+                "$RLE$RLM$guarded$RLM$PDF"
             }
         }
     }

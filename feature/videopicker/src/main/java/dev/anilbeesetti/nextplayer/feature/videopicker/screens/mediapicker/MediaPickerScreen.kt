@@ -316,22 +316,141 @@ internal fun MediaPickerScreenContent(
                         ) {
                             NoVideosFound(contentPadding = updatedScaffoldPadding)
                         } else {
-                            MediaView(
-                                recentlyPlayedVideo = state.recentlyPlayedVideo,
-                                recentlyPlayedFolder = state.recentlyPlayedFolder,
-                                mediaHolder = mediaHolder,
-                                preferences = state.preferences,
-                                onFolderClick = {
-                                    onAction(MediaPickerAction.OnFolderClick(folderPath = it))
-                                },
-                                onVideoClick = {
-                                    onAction(MediaPickerAction.OnPlayVideo(uri = it))
-                                },
-                                selectionManager = selectionManager,
-                                lazyGridState = lazyGridState,
-                                focusState = focusState,
-                                contentPadding = updatedScaffoldPadding,
-                            )
+                            val favContext = LocalContext.current
+                            var favoritePaths by remember {
+                                mutableStateOf(
+                                    dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                        .FavoritesStore.load(favContext),
+                                )
+                            }
+                            var activeFilter by remember {
+                                mutableStateOf(
+                                    dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                        .QuickFilter.ALL,
+                                )
+                            }
+                            val currentFolderPath = mediaHolder.videos.firstOrNull()?.path
+                                ?.substringBeforeLast('/')
+                            val filteredHolder = remember(
+                                mediaHolder,
+                                favoritePaths,
+                                activeFilter,
+                            ) {
+                                dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                    .applyQuickFiltersAndFavorites(
+                                        holder = mediaHolder,
+                                        favoriteFolderPaths = favoritePaths,
+                                        filter = activeFilter,
+                                    )
+                            }
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                androidx.compose.foundation.lazy.LazyRow(
+                                    modifier = Modifier.padding(
+                                        horizontal = 12.dp,
+                                        vertical = 4.dp,
+                                    ),
+                                    horizontalArrangement = androidx.compose.foundation.layout
+                                        .Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (state.folderName != null && currentFolderPath != null) {
+                                        val isPinned = currentFolderPath in favoritePaths
+                                        item(key = "pin_current") {
+                                            androidx.compose.material3.FilterChip(
+                                                selected = isPinned,
+                                                onClick = {
+                                                    favoritePaths =
+                                                        dev.anilbeesetti.nextplayer.feature
+                                                            .videopicker.moshaghel.FavoritesStore
+                                                            .toggle(
+                                                                context = favContext,
+                                                                folderPath = currentFolderPath,
+                                                            )
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = stringResource(
+                                                            if (isPinned) {
+                                                                R.string.unpin_favorite
+                                                            } else {
+                                                                R.string.pin_favorite
+                                                            },
+                                                        ),
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    } else if (favoritePaths.isNotEmpty()) {
+                                        val favFolders = mediaHolder.folders.filter {
+                                            it.path in favoritePaths
+                                        }
+                                        favFolders.forEach { folder ->
+                                            item(key = "fav_${folder.path}") {
+                                                androidx.compose.material3.AssistChip(
+                                                    onClick = {
+                                                        onAction(
+                                                            MediaPickerAction.OnFolderClick(
+                                                                folderPath = folder.path,
+                                                            ),
+                                                        )
+                                                    },
+                                                    label = { Text(text = "★ ${folder.name}") },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val filterItems = listOf(
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.ALL to R.string.filter_all,
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.MIN_5M to R.string.filter_5m,
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.MIN_15M to R.string.filter_15m,
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.MIN_30M to R.string.filter_30m,
+                                    )
+                                    filterItems.forEach { (filter, labelRes) ->
+                                        item(key = "flt_${filter.name}") {
+                                            androidx.compose.material3.FilterChip(
+                                                selected = activeFilter == filter,
+                                                onClick = { activeFilter = filter },
+                                                label = { Text(text = stringResource(labelRes)) },
+                                            )
+                                        }
+                                    }
+                                    listOf(
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.MKV to "MKV",
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.MP4 to "MP4",
+                                    ).forEach { (filter, label) ->
+                                        item(key = "flt_${filter.name}") {
+                                            androidx.compose.material3.FilterChip(
+                                                selected = activeFilter == filter,
+                                                onClick = { activeFilter = filter },
+                                                label = { Text(text = label) },
+                                            )
+                                        }
+                                    }
+                                }
+                                MediaView(
+                                    recentlyPlayedVideo = state.recentlyPlayedVideo,
+                                    recentlyPlayedFolder = state.recentlyPlayedFolder,
+                                    mediaHolder = filteredHolder,
+                                    preferences = state.preferences,
+                                    onFolderClick = {
+                                        onAction(MediaPickerAction.OnFolderClick(folderPath = it))
+                                    },
+                                    onVideoClick = {
+                                        onAction(MediaPickerAction.OnPlayVideo(uri = it))
+                                    },
+                                    selectionManager = selectionManager,
+                                    lazyGridState = lazyGridState,
+                                    focusState = focusState,
+                                    contentPadding = updatedScaffoldPadding,
+                                )
+                            }
                         }
                     }
                     if (isTv) {

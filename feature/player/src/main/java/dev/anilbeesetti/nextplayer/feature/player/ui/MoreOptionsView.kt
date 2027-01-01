@@ -285,6 +285,52 @@ private fun MoreOptionsButtons(
                         onClick = { playerTools.activeDialog = ActiveToolDialog.TECH_INFO },
                     )
                 }
+                item(key = R.string.smart_screen_lock) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.smart_screen_lock),
+                        painter = rememberVectorPainter(NextIcons.Lock),
+                        onClick = { playerTools.isSmartLockActive = true },
+                    )
+                }
+                item(key = R.string.audio_quick_switch) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.audio_quick_switch),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.AUDIO_SWITCHER },
+                    )
+                }
+                item(key = R.string.skip_offsets) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.skip_offsets),
+                        painter = rememberVectorPainter(NextIcons.FastForward),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SKIP_OFFSETS },
+                    )
+                }
+                item(key = R.string.watch_stats) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.watch_stats),
+                        painter = rememberVectorPainter(NextIcons.History),
+                        onClick = {
+                            playerTools.refreshWatchStats()
+                            playerTools.activeDialog = ActiveToolDialog.WATCH_STATS
+                        },
+                    )
+                }
+                item(key = R.string.share_timestamp) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.share_timestamp),
+                        painter = rememberVectorPainter(NextIcons.Share),
+                        onClick = {
+                            val title = player.mediaMetadata.title?.toString().orEmpty()
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .TimestampShareHelper.shareCurrentTimestamp(
+                                    context = context,
+                                    title = title,
+                                    positionMs = player.currentPosition.coerceAtLeast(0L),
+                                )
+                        },
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

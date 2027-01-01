@@ -240,22 +240,77 @@ internal fun MediaPlayerContent(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (
-                    playbackState == Player.STATE_ENDED &&
-                    playerTools.sleepTimerMode == SleepTimerMode.EndOfVideo
-                ) {
-                    player.pause()
-                    playerTools.sleepTimerMode = SleepTimerMode.Off
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.sleep_timer_expired),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                if (playbackState == Player.STATE_ENDED) {
+                    playerTools.recordCompletedVideo()
+                    if (playerTools.sleepTimerMode == SleepTimerMode.EndOfVideo) {
+                        player.pause()
+                        playerTools.sleepTimerMode = SleepTimerMode.Off
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.sleep_timer_expired),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(
+        player,
+        state.decoderServiceState.videoMode,
+    ) {
+        val decoderLabel = when (state.decoderServiceState.videoMode) {
+            dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HW_PLUS -> "HW+"
+            dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG -> "SW"
+            else -> "HW"
+        }
+        while (true) {
+            delay(1_000L)
+            if (player.isPlaying) {
+                playerTools.recordWatchSecond(decoderLabel)
+            }
+        }
+    }
+    LaunchedEffect(
+        player,
+        playerTools.skipOffsets,
+    ) {
+        while (true) {
+            val offsets = playerTools.skipOffsets
+            if (player.isPlaying && (offsets.introSeconds > 0 || offsets.outroSeconds > 0)) {
+                val pos = player.currentPosition
+                val duration = player.duration
+                val introMs = offsets.introSeconds * 1_000L
+                val outroMs = offsets.outroSeconds * 1_000L
+                if (
+                    introMs > 0L &&
+                    !playerTools.introSkippedForCurrentMedia &&
+                    pos in 0L until introMs &&
+                    (duration <= 0L || introMs < duration)
+                ) {
+                    playerTools.introSkippedForCurrentMedia = true
+                    player.seekTo(introMs)
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            R.string.skip_intro_applied,
+                            offsets.introSeconds,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else if (
+                    outroMs > 0L &&
+                    duration > outroMs &&
+                    pos >= duration - outroMs &&
+                    player.hasNextMediaItem()
+                ) {
+                    player.seekToNextMediaItem()
+                }
+            }
+            delay(500L)
+        }
     }
     LaunchedEffect(playerTools.sleepTimerMode) {
         val mode = playerTools.sleepTimerMode
@@ -409,6 +464,11 @@ internal fun MediaPlayerContent(
                 onDismiss = { playerTools.isAudioOnlyDimActive = false },
             )
         }
+        if (playerTools.isSmartLockActive) {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SmartScreenLockOverlay(
+                onUnlock = { playerTools.isSmartLockActive = false },
+            )
+        }
     }
 
     when (playerTools.activeDialog) {
@@ -497,6 +557,44 @@ internal fun MediaPlayerContent(
                 player = player,
                 videoDecoderLabel = videoDecoderLabel,
                 audioDecoderLabel = audioDecoderLabel,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.AUDIO_SWITCHER -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioQuickSwitchDialog(
+                player = player,
+                onSelectTrack = { index ->
+                    playerTools.rememberAudioTrack(index)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.audio_track_remembered),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SKIP_OFFSETS -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SkipOffsetsDialog(
+                initialOffsets = playerTools.skipOffsets,
+                onSave = { offsets ->
+                    playerTools.saveSkipOffsets(offsets)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.skip_offsets_saved),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.WATCH_STATS -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.WatchStatsDialog(
+                stats = playerTools.watchStats,
+                onReset = { playerTools.resetWatchStats() },
                 onDismiss = { playerTools.activeDialog = null },
             )
         }
