@@ -674,4 +674,16 @@
     <string name="install_permission_required">Allow installing unknown apps to finish the update.</string>
     <string name="upstream_attribution_title">Based on Next Player</string>
     <string name="upstream_attribution_description">Original open-source project by anilbeesetti</string>
+    <string name="app_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="oled_black_theme">Pure Black OLED</string>
+    <string name="oled_black_theme_desc">Use pure #000000 black background in dark mode</string>
+    <string name="app_language_arabic">العربية</string>
+    <string name="app_language_english">English</string>
+    <string name="app_language_system">System default</string>
+    <string name="app_font">Font</string>
+    <string name="app_font_noto_arabic">Noto Sans Arabic</string>
+    <string name="app_font_system">System font</string>
 </resources>

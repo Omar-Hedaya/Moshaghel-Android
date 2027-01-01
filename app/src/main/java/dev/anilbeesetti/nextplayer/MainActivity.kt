@@ -68,9 +68,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -81,6 +81,7 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
+import dev.anilbeesetti.nextplayer.core.model.AppFont
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalNavigationBottomPadding
@@ -113,7 +114,7 @@ import dev.anilbeesetti.nextplayer.settings.updater.UpdateCheckResult
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class MainActivity : FragmentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val mediaOperationsService: MediaOperationsService by inject()
 
@@ -195,6 +196,7 @@ class MainActivity : FragmentActivity() {
                 darkTheme = shouldUseDarkTheme,
                 highContrastDarkTheme = shouldUseHighContrastDarkTheme(state = state),
                 dynamicColor = shouldUseDynamicTheming(state = state),
+                useNotoSansArabic = shouldUseNotoSansArabic(state = state),
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -563,6 +565,12 @@ fun shouldUseHighContrastDarkTheme(state: MainActivityUiState): Boolean = when (
 fun shouldUseDynamicTheming(state: MainActivityUiState): Boolean = when (state) {
     MainActivityUiState.Loading -> false
     is MainActivityUiState.Success -> state.preferences.useDynamicColors
+}
+
+@Composable
+fun shouldUseNotoSansArabic(state: MainActivityUiState): Boolean = when (state) {
+    MainActivityUiState.Loading -> true
+    is MainActivityUiState.Success -> state.preferences.appFont == AppFont.NOTO_SANS_ARABIC
 }
 
 private val NavigationShadowHeadroom = 16.dp

@@ -8,9 +8,9 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 @Composable
 fun ThemeConfig.name(): String {
     val stringRes = when (this) {
-        ThemeConfig.SYSTEM -> R.string.system_default
-        ThemeConfig.OFF -> R.string.off
-        ThemeConfig.ON -> R.string.on
+        ThemeConfig.SYSTEM -> R.string.theme_system
+        ThemeConfig.OFF -> R.string.theme_light
+        ThemeConfig.ON -> R.string.theme_dark
     }
 
     return stringResource(id = stringRes)

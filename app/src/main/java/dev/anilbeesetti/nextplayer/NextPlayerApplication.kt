@@ -1,6 +1,8 @@
 package dev.anilbeesetti.nextplayer
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -33,6 +35,7 @@ class NextPlayerApplication :
 
     override fun onCreate() {
         super.onCreate()
+        ensureDefaultArabicLocale()
         startKoin<NextPlayerApplication> {
             allowOverride(override = false)
             androidContext(androidContext = this@NextPlayerApplication)
@@ -54,7 +57,33 @@ class NextPlayerApplication :
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
 
+    private fun ensureDefaultArabicLocale() {
+        val prefs = getSharedPreferences(
+            LOCALE_PREFS_NAME,
+            MODE_PRIVATE,
+        )
+        if (!prefs.getBoolean(
+                KEY_LOCALE_INITIALIZED,
+                false,
+            )
+        ) {
+            if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+                AppCompatDelegate.setApplicationLocales(
+                    LocaleListCompat.forLanguageTags("ar"),
+                )
+            }
+            prefs.edit()
+                .putBoolean(
+                    KEY_LOCALE_INITIALIZED,
+                    true,
+                )
+                .apply()
+        }
+    }
+
     private companion object {
         const val TAG = "NextPlayerApplication"
+        const val LOCALE_PREFS_NAME = "moshaghel_prefs"
+        const val KEY_LOCALE_INITIALIZED = "locale_initialized"
     }
 }

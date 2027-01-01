@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.settings.screens.appearance
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.anilbeesetti.nextplayer.core.model.AppFont
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.components.ClickablePreferenceItem
 import dev.anilbeesetti.nextplayer.core.ui.components.ListSectionTitle
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitch
@@ -37,6 +41,50 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
+
+private enum class AppLanguageOption(
+    val languageTag: String,
+    val labelRes: Int,
+) {
+    ARABIC(
+        languageTag = "ar",
+        labelRes = R.string.app_language_arabic,
+    ),
+    ENGLISH(
+        languageTag = "en",
+        labelRes = R.string.app_language_english,
+    ),
+    SYSTEM(
+        languageTag = "",
+        labelRes = R.string.app_language_system,
+    ),
+}
+
+private fun currentAppLanguageOption(): AppLanguageOption {
+    val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    return when {
+        tags.startsWith("ar") -> AppLanguageOption.ARABIC
+        tags.startsWith("en") -> AppLanguageOption.ENGLISH
+        else -> AppLanguageOption.SYSTEM
+    }
+}
+
+private fun applyAppLanguage(option: AppLanguageOption) {
+    val locales = if (option.languageTag.isEmpty()) {
+        LocaleListCompat.getEmptyLocaleList()
+    } else {
+        LocaleListCompat.forLanguageTags(option.languageTag)
+    }
+    AppCompatDelegate.setApplicationLocales(locales)
+}
+
+@Composable
+private fun AppFont.label(): String = stringResource(
+    id = when (this) {
+        AppFont.NOTO_SANS_ARABIC -> R.string.app_font_noto_arabic
+        AppFont.SYSTEM -> R.string.app_font_system
+    },
+)
 
 @Composable
 fun AppearancePreferencesScreen(viewModel: AppearancePreferencesViewModel) {
@@ -58,6 +106,7 @@ private fun AppearancePreferencesScreenContent(
     onAction: (AppearancePreferencesEvent) -> Unit,
 ) {
     val listFocusRequester = rememberTvListFocusRequester()
+    val currentLanguage = currentAppLanguageOption()
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
         topBar = {
@@ -93,7 +142,7 @@ private fun AppearancePreferencesScreenContent(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 PreferenceSwitchWithDivider(
-                    title = stringResource(id = R.string.dark_theme),
+                    title = stringResource(id = R.string.app_theme),
                     description = state.preferences.themeConfig.name(),
                     isChecked = state.preferences.themeConfig == ThemeConfig.ON,
                     onChecked = { onAction(AppearancePreferencesEvent.ToggleDarkTheme) },
@@ -108,12 +157,36 @@ private fun AppearancePreferencesScreenContent(
                     isFirstItem = true,
                 )
                 PreferenceSwitch(
-                    title = stringResource(R.string.high_contrast_dark_theme),
-                    description = stringResource(R.string.high_contrast_dark_theme_desc),
+                    title = stringResource(id = R.string.oled_black_theme),
+                    description = stringResource(id = R.string.oled_black_theme_desc),
                     icon = NextIcons.Contrast,
                     isChecked = state.preferences.useHighContrastDarkTheme,
                     onClick = {
                         onAction(AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme)
+                    },
+                )
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.language),
+                    description = stringResource(id = currentLanguage.labelRes),
+                    icon = NextIcons.Language,
+                    onClick = {
+                        onAction(
+                            AppearancePreferencesEvent.ShowDialog(
+                                value = AppearancePreferenceDialog.Language,
+                            ),
+                        )
+                    },
+                )
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.app_font),
+                    description = state.preferences.appFont.label(),
+                    icon = NextIcons.Font,
+                    onClick = {
+                        onAction(
+                            AppearancePreferencesEvent.ShowDialog(
+                                value = AppearancePreferenceDialog.Font,
+                            ),
+                        )
                     },
                     isLastItem = !supportsDynamicTheming(),
                 )
@@ -134,7 +207,7 @@ private fun AppearancePreferencesScreenContent(
             when (showDialog) {
                 AppearancePreferenceDialog.Theme -> {
                     OptionsDialog(
-                        text = stringResource(id = R.string.dark_theme),
+                        text = stringResource(id = R.string.app_theme),
                         onDismissClick = {
                             onAction(AppearancePreferencesEvent.ShowDialog(value = null))
                         },
@@ -147,6 +220,50 @@ private fun AppearancePreferencesScreenContent(
                                     onAction(
                                         AppearancePreferencesEvent.UpdateThemeConfig(
                                             themeConfig = it,
+                                        ),
+                                    )
+                                    onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                AppearancePreferenceDialog.Language -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.language),
+                        onDismissClick = {
+                            onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                        },
+                    ) {
+                        items(AppLanguageOption.entries.toTypedArray()) { option ->
+                            RadioTextButton(
+                                text = stringResource(id = option.labelRes),
+                                selected = (option == currentLanguage),
+                                onClick = {
+                                    onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                                    applyAppLanguage(option)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                AppearancePreferenceDialog.Font -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.app_font),
+                        onDismissClick = {
+                            onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                        },
+                    ) {
+                        items(AppFont.entries.toTypedArray()) { font ->
+                            RadioTextButton(
+                                text = font.label(),
+                                selected = (font == state.preferences.appFont),
+                                onClick = {
+                                    onAction(
+                                        AppearancePreferencesEvent.UpdateAppFont(
+                                            appFont = font,
                                         ),
                                     )
                                     onAction(AppearancePreferencesEvent.ShowDialog(value = null))

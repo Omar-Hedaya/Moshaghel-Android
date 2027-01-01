@@ -244,7 +244,8 @@ private val highContrastDarkColorScheme = darkColorScheme(
 fun NextPlayerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     highContrastDarkTheme: Boolean = false,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
+    useNotoSansArabic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -290,7 +291,7 @@ fun NextPlayerTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = if (useNotoSansArabic) Typography else SystemTypography,
         motionScheme = MotionScheme.expressive(),
         content = content,
     )

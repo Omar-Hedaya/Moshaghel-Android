@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.settings.screens.appearance
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
+import dev.anilbeesetti.nextplayer.core.model.AppFont
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
@@ -47,6 +48,8 @@ class AppearancePreferencesViewModel(
 
             is AppearancePreferencesEvent.UpdateThemeConfig -> updateThemeConfig(action.themeConfig)
 
+            is AppearancePreferencesEvent.UpdateAppFont -> updateAppFont(action.appFont)
+
             is AppearancePreferencesEvent.ToggleUseDynamicColors -> toggleUseDynamicColors()
 
             is AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme ->
@@ -80,6 +83,14 @@ class AppearancePreferencesViewModel(
         }
     }
 
+    private fun updateAppFont(appFont: AppFont) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(appFont = appFont)
+            }
+        }
+    }
+
     private fun toggleUseDynamicColors() {
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences {
@@ -105,14 +116,16 @@ data class AppearancePreferencesUiState(
 
 sealed interface AppearancePreferencesEvent {
     data object NavigateUp : AppearancePreferencesEvent
-
     data class ShowDialog(val value: AppearancePreferenceDialog?) : AppearancePreferencesEvent
     data object ToggleDarkTheme : AppearancePreferencesEvent
     data class UpdateThemeConfig(val themeConfig: ThemeConfig) : AppearancePreferencesEvent
+    data class UpdateAppFont(val appFont: AppFont) : AppearancePreferencesEvent
     data object ToggleUseDynamicColors : AppearancePreferencesEvent
     data object ToggleUseHighContrastDarkTheme : AppearancePreferencesEvent
 }
 
 sealed interface AppearancePreferenceDialog {
     data object Theme : AppearancePreferenceDialog
+    data object Language : AppearancePreferenceDialog
+    data object Font : AppearancePreferenceDialog
 }
