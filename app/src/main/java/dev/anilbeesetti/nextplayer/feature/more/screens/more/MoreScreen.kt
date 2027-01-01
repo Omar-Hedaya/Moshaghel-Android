@@ -171,6 +171,10 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                     onMoreClick = { onAction(MoreAction.OpenHistory) },
                     onVideoClick = { onAction(MoreAction.PlayVideo(it.uriString)) },
                 )
+                dev.anilbeesetti.nextplayer.feature.tools.ToolsSection(
+                    onOpenVault = { onAction(MoreAction.OpenVault) },
+                    onOpenTrash = { onAction(MoreAction.OpenTrash) },
+                )
             }
         }
     }

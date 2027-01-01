@@ -63,7 +63,7 @@ class CaptureBubbleService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        val layoutParams = WindowManager.LayoutParams(
+        val wmParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
@@ -75,7 +75,7 @@ class CaptureBubbleService : Service() {
             x = 0
             y = (resources.displayMetrics.heightPixels * 0.35f).toInt()
         }
-        params = layoutParams
+        params = wmParams
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -101,7 +101,7 @@ class CaptureBubbleService : Service() {
             setImageResource(R.drawable.ic_play)
             setColorFilter(Color.parseColor("#FF2DD4BF"))
             setBackgroundColor(Color.TRANSPARENT)
-            layoutParams = LinearLayout.LayoutParams(
+            this.layoutParams = LinearLayout.LayoutParams(
                 sizePx,
                 sizePx,
             )
@@ -253,7 +253,7 @@ class CaptureBubbleService : Service() {
         runCatching {
             wm.addView(
                 container,
-                layoutParams,
+                wmParams,
             )
         }
     }

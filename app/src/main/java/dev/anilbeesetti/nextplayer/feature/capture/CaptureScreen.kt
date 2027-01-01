@@ -27,12 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -67,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -548,7 +543,7 @@ fun CaptureScreen(
                             onClick = { folderPickerLauncher.launch(null) },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
+                                imageVector = NextIcons.Folder,
                                 contentDescription = null,
                             )
                             Spacer(modifier = Modifier.padding(4.dp))
@@ -633,7 +628,7 @@ fun CaptureScreen(
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                imageVector = NextIcons.Play,
                                 contentDescription = stringResource(R.string.play),
                             )
                         }
@@ -646,7 +641,7 @@ fun CaptureScreen(
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Share,
+                                imageVector = NextIcons.Share,
                                 contentDescription = stringResource(R.string.share),
                             )
                         }
@@ -657,7 +652,7 @@ fun CaptureScreen(
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
+                                imageVector = NextIcons.Edit,
                                 contentDescription = stringResource(R.string.rename),
                             )
                         }
@@ -665,7 +660,7 @@ fun CaptureScreen(
                             onClick = { deleteTarget = item },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Delete,
+                                imageVector = NextIcons.Delete,
                                 contentDescription = stringResource(R.string.delete),
                             )
                         }

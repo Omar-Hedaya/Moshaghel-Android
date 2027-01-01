@@ -666,7 +666,7 @@ class ScreenCaptureService : Service() {
                     )
                 }
                 image.close()
-                vd.release()
+                vd?.release()
                 reader.close()
                 projection.stop()
                 stopSelf()
