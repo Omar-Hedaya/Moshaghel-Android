@@ -12,6 +12,13 @@ import android.provider.MediaStore
 import java.io.File
 import java.io.OutputStream
 
+data class MoshaghelSaveResult(
+    val uri: Uri,
+    val fileName: String,
+    val relativePath: String,
+    val folder: MoshaghelFolder,
+)
+
 enum class MoshaghelFolder(
     val subfolder: String,
     val supportsNoMedia: Boolean = false,
@@ -48,6 +55,11 @@ object MoshaghelStorageManager {
 
     fun displayPathFor(folder: MoshaghelFolder): String =
         "Download/$ROOT_FOLDER_NAME/${folder.subfolder}"
+
+    fun displaySavedPath(
+        folder: MoshaghelFolder,
+        fileName: String,
+    ): String = "${displayPathFor(folder)}/$fileName"
 
     fun sanitizeFileName(
         rawName: String,
@@ -204,7 +216,21 @@ object MoshaghelStorageManager {
         desiredName: String,
         mimeType: String,
         writer: (OutputStream) -> Unit,
-    ): Uri? {
+    ): Uri? = writeAtomicallyWithResult(
+        context = context,
+        folder = folder,
+        desiredName = desiredName,
+        mimeType = mimeType,
+        writer = writer,
+    ).getOrNull()?.uri
+
+    fun writeAtomicallyWithResult(
+        context: Context,
+        folder: MoshaghelFolder,
+        desiredName: String,
+        mimeType: String,
+        writer: (OutputStream) -> Unit,
+    ): Result<MoshaghelSaveResult> = runCatching {
         val safeName = sanitizeFileName(desiredName)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
@@ -214,45 +240,70 @@ object MoshaghelStorageManager {
                 put(MediaStore.Downloads.RELATIVE_PATH, relativePathFor(folder))
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
-            val uri = runCatching {
-                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            }.getOrNull()
-            if (uri != null) {
-                val ok = runCatching {
-                    resolver.openOutputStream(uri)?.use(writer)
-                        ?: error("Failed to open output stream for $uri")
-                    val done = ContentValues().apply {
-                        put(MediaStore.Downloads.IS_PENDING, 0)
-                    }
-                    resolver.update(uri, done, null, null)
-                }.isSuccess
-                if (ok) return uri
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("MediaStore.Downloads insert failed for $safeName")
+            try {
+                resolver.openOutputStream(uri)?.use(writer)
+                    ?: error("Failed to open output stream for $uri")
+                val done = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                val updated = resolver.update(uri, done, null, null)
+                if (updated <= 0) {
+                    error("Failed to finalize MediaStore entry for $safeName")
+                }
+                val finalName = resolver.query(
+                    uri,
+                    arrayOf(MediaStore.Downloads.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: safeName
+                MoshaghelSaveResult(
+                    uri = uri,
+                    fileName = finalName,
+                    relativePath = displaySavedPath(folder, finalName),
+                    folder = folder,
+                )
+            } catch (t: Throwable) {
                 runCatching { resolver.delete(uri, null, null) }
+                throw t
+            }
+        } else {
+            val dir = ensureFolder(context, folder)
+            val finalFile = resolveUniqueFile(dir, safeName)
+            val tempFile = File(
+                ensureFolder(context, MoshaghelFolder.TEMP),
+                "${finalFile.name}.tmp",
+            )
+            try {
+                tempFile.outputStream().use(writer)
+                val target = if (tempFile.renameTo(finalFile)) {
+                    finalFile
+                } else {
+                    tempFile.copyTo(finalFile, overwrite = false)
+                    tempFile.delete()
+                    finalFile
+                }
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(target.absolutePath),
+                    arrayOf(mimeType),
+                    null,
+                )
+                MoshaghelSaveResult(
+                    uri = Uri.fromFile(target),
+                    fileName = target.name,
+                    relativePath = displaySavedPath(folder, target.name),
+                    folder = folder,
+                )
+            } catch (t: Throwable) {
+                runCatching { tempFile.delete() }
+                throw t
             }
         }
-
-        val dir = ensureFolder(context, folder)
-        val finalFile = resolveUniqueFile(dir, safeName)
-        val tempFile = File(ensureFolder(context, MoshaghelFolder.TEMP), "${finalFile.name}.tmp")
-        return runCatching {
-            tempFile.outputStream().use(writer)
-            val target = if (tempFile.renameTo(finalFile)) {
-                finalFile
-            } else {
-                tempFile.copyTo(finalFile, overwrite = true)
-                tempFile.delete()
-                finalFile
-            }
-            MediaScannerConnection.scanFile(
-                context,
-                arrayOf(target.absolutePath),
-                arrayOf(mimeType),
-                null,
-            )
-            Uri.fromFile(target)
-        }.onFailure {
-            runCatching { tempFile.delete() }
-        }.getOrNull()
     }
 
     fun cleanupStaleTempAndPending(

@@ -13,6 +13,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -44,8 +47,8 @@ object DocBoardScannerHelper {
             )
             .ifBlank { "General" }
         val base = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir,
-            "Moshaghel/Docs/$safeSubject",
+            MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.DOCUMENTS),
+            safeSubject,
         )
         base.mkdirs()
         return base
@@ -90,47 +93,47 @@ object ImagesToPdfConverter {
         context: Context,
         imageUris: List<Uri>,
         outputName: String = "Moshaghel_Docs_${System.currentTimeMillis()}.pdf",
-    ): Result<File> = runCatching {
-        if (imageUris.isEmpty()) error("No images selected")
-        val docsDir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir,
-            "Moshaghel",
-        ).apply { mkdirs() }
-        val outFile = File(
-            docsDir,
-            if (outputName.endsWith(".pdf")) outputName else "$outputName.pdf",
-        )
-        val pdf = PdfDocument()
-        try {
-            imageUris.forEachIndexed { index, uri ->
-                val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                } ?: return@forEachIndexed
-                try {
-                    val pageInfo = PdfDocument.PageInfo.Builder(
-                        bmp.width.coerceAtLeast(1),
-                        bmp.height.coerceAtLeast(1),
-                        index + 1,
-                    ).create()
-                    val page = pdf.startPage(pageInfo)
-                    page.canvas.drawBitmap(
-                        bmp,
-                        0f,
-                        0f,
-                        null,
-                    )
-                    pdf.finishPage(page)
-                } finally {
-                    bmp.recycle()
+    ): Result<MoshaghelSaveResult> {
+        if (imageUris.isEmpty()) return Result.failure(IllegalStateException("No images selected"))
+        val desiredName = if (outputName.endsWith(".pdf")) outputName else "$outputName.pdf"
+        return MoshaghelStorageManager.writeAtomicallyWithResult(
+            context = context,
+            folder = MoshaghelFolder.DOCUMENTS,
+            desiredName = desiredName,
+            mimeType = "application/pdf",
+        ) { out ->
+            val pdf = PdfDocument()
+            try {
+                var pageCount = 0
+                imageUris.forEachIndexed { index, uri ->
+                    val bmp = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    } ?: return@forEachIndexed
+                    try {
+                        val pageInfo = PdfDocument.PageInfo.Builder(
+                            bmp.width.coerceAtLeast(1),
+                            bmp.height.coerceAtLeast(1),
+                            index + 1,
+                        ).create()
+                        val page = pdf.startPage(pageInfo)
+                        page.canvas.drawBitmap(
+                            bmp,
+                            0f,
+                            0f,
+                            null,
+                        )
+                        pdf.finishPage(page)
+                        pageCount++
+                    } finally {
+                        bmp.recycle()
+                    }
                 }
-            }
-            FileOutputStream(outFile).use { out ->
+                if (pageCount == 0) error("Unable to decode selected images")
                 pdf.writeTo(out)
+            } finally {
+                pdf.close()
             }
-        } finally {
-            pdf.close()
         }
-        outFile
     }
 }
 
@@ -488,20 +491,19 @@ object MetadataStripperHelper {
     fun stripImageMetadata(
         context: Context,
         sourceUri: Uri,
-    ): Result<File> = runCatching {
-        val bmp = context.contentResolver.openInputStream(sourceUri)?.use { input ->
-            BitmapFactory.decodeStream(input)
-        } ?: error("Unable to decode image")
-        val outDir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir,
-            "Moshaghel/Clean",
-        ).apply { mkdirs() }
-        val outFile = File(
-            outDir,
-            "Moshaghel_clean_${System.currentTimeMillis()}.jpg",
-        )
-        try {
-            FileOutputStream(outFile).use { out ->
+    ): Result<MoshaghelSaveResult> {
+        val bmp = runCatching {
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input)
+            } ?: error("Unable to decode image")
+        }.getOrElse { return Result.failure(it) }
+        return try {
+            MoshaghelStorageManager.writeAtomicallyWithResult(
+                context = context,
+                folder = MoshaghelFolder.SCREENSHOTS,
+                desiredName = "Moshaghel_clean_${System.currentTimeMillis()}.jpg",
+                mimeType = "image/jpeg",
+            ) { out ->
                 bmp.compress(
                     Bitmap.CompressFormat.JPEG,
                     95,
@@ -511,7 +513,6 @@ object MetadataStripperHelper {
         } finally {
             bmp.recycle()
         }
-        outFile
     }
 }
 
@@ -519,7 +520,8 @@ object MetadataStripperHelper {
 
 object VoiceMemoHelper {
     private var recorder: MediaRecorder? = null
-    private var activeFile: File? = null
+    private var activeTempFile: File? = null
+    private var activeFinalName: String? = null
 
     fun buildFileName(
         subject: String,
@@ -542,15 +544,10 @@ object VoiceMemoHelper {
         context: Context,
         subject: String,
     ): Result<File> = runCatching {
-        stopRecording()
-        val dir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
-            "Moshaghel/Memos",
-        ).apply { mkdirs() }
-        val outFile = File(
-            dir,
-            buildFileName(subject = subject),
-        )
+        stopRecording(context)
+        val tempDir = MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.TEMP)
+        val finalName = buildFileName(subject = subject)
+        val tempFile = File(tempDir, "$finalName.tmp")
         val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(context)
         } else {
@@ -562,21 +559,38 @@ object VoiceMemoHelper {
         rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
         rec.setAudioEncodingBitRate(96_000)
         rec.setAudioSamplingRate(44_100)
-        rec.setOutputFile(outFile.absolutePath)
+        rec.setOutputFile(tempFile.absolutePath)
         rec.prepare()
         rec.start()
         recorder = rec
-        activeFile = outFile
-        outFile
+        activeTempFile = tempFile
+        activeFinalName = finalName
+        tempFile
     }
 
-    fun stopRecording(): File? {
-        val saved = activeFile
-        runCatching { recorder?.stop() }
+    fun stopRecording(context: Context): Result<MoshaghelSaveResult>? {
+        val temp = activeTempFile
+        val finalName = activeFinalName
+        val stopOk = runCatching { recorder?.stop() }.isSuccess
         runCatching { recorder?.release() }
         recorder = null
-        activeFile = null
-        return saved
+        activeTempFile = null
+        activeFinalName = null
+        if (temp == null || finalName == null) return null
+        if (!stopOk || !temp.exists() || temp.length() <= 0L) {
+            runCatching { temp.delete() }
+            return Result.failure(IllegalStateException("Recording stopped without audio data"))
+        }
+        val result = MoshaghelStorageManager.writeAtomicallyWithResult(
+            context = context,
+            folder = MoshaghelFolder.AUDIO,
+            desiredName = finalName,
+            mimeType = "audio/mp4",
+        ) { out ->
+            temp.inputStream().use { input -> input.copyTo(out) }
+        }
+        runCatching { temp.delete() }
+        return result
     }
 }
 

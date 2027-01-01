@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +51,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
-import java.io.File
-import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +77,13 @@ fun ToolsExtraSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var activeDialog by remember { mutableStateOf<ActiveExtraToolDialog?>(null) }
+    var lastSaved by remember { mutableStateOf<MoshaghelSaveResult?>(null) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            MoshaghelStorageManager.ensureAllSubfolders(context)
+        }
+    }
 
     val imagesToPdfPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -87,16 +96,21 @@ fun ToolsExtraSection() {
                         imageUris = uris,
                     )
                 }
-                val msg = if (res.isSuccess) {
-                    res.getOrNull()?.name.orEmpty()
+                val saved = res.getOrNull()
+                if (saved != null) {
+                    lastSaved = saved
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.storage_saved_to, saved.relativePath),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 } else {
-                    res.exceptionOrNull()?.message ?: "Error"
+                    Toast.makeText(
+                        context,
+                        res.exceptionOrNull()?.message ?: "Error",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
-                Toast.makeText(
-                    context,
-                    msg,
-                    Toast.LENGTH_SHORT,
-                ).show()
             }
         }
     }
@@ -112,18 +126,59 @@ fun ToolsExtraSection() {
                         sourceUri = uri,
                     )
                 }
-                val msg = if (res.isSuccess) {
-                    context.getString(R.string.tool_metadata_done)
+                val saved = res.getOrNull()
+                if (saved != null) {
+                    lastSaved = saved
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.storage_saved_to, saved.relativePath),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 } else {
-                    res.exceptionOrNull()?.message ?: "Error"
+                    Toast.makeText(
+                        context,
+                        res.exceptionOrNull()?.message ?: "Error",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
-                Toast.makeText(
-                    context,
-                    msg,
-                    Toast.LENGTH_SHORT,
-                ).show()
             }
         }
+    }
+
+    lastSaved?.let { saved ->
+        AlertDialog(
+            onDismissRequest = { lastSaved = null },
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text(text = saved.fileName) },
+            text = {
+                Text(
+                    text = stringResource(R.string.storage_saved_to, saved.relativePath),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        lastSaved = null
+                        runCatching {
+                            context.startActivity(
+                                MoshaghelStorageManager.buildOpenFolderIntent(
+                                    context = context,
+                                    folder = saved.folder,
+                                ),
+                            )
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.storage_open_folder))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { lastSaved = null }) {
+                    Text(text = stringResource(R.string.close))
+                }
+            },
+        )
     }
 
     FlowRow(
@@ -167,6 +222,10 @@ fun ToolsExtraSection() {
 
     when (activeDialog) {
         ActiveExtraToolDialog.DOC_SCANNER -> DocScannerDialog(
+            onSaved = { result ->
+                activeDialog = null
+                lastSaved = result
+            },
             onDismiss = { activeDialog = null },
         )
 
@@ -191,6 +250,10 @@ fun ToolsExtraSection() {
         )
 
         ActiveExtraToolDialog.VOICE_MEMO -> VoiceMemoDialog(
+            onSaved = { result ->
+                activeDialog = null
+                lastSaved = result
+            },
             onDismiss = { activeDialog = null },
         )
 
@@ -203,7 +266,10 @@ fun ToolsExtraSection() {
 }
 
 @Composable
-private fun DocScannerDialog(onDismiss: () -> Unit) {
+private fun DocScannerDialog(
+    onSaved: (MoshaghelSaveResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var subject by remember { mutableStateOf("") }
@@ -213,37 +279,52 @@ private fun DocScannerDialog(onDismiss: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val saved = withContext(Dispatchers.IO) {
+                val res = withContext(Dispatchers.IO) {
                     runCatching {
                         val bmp = context.contentResolver.openInputStream(uri)?.use {
                             BitmapFactory.decodeStream(it)
                         } ?: error("Unable to open image")
                         val scanned = DocBoardScannerHelper.applyScanContrast(bmp)
-                        val dir = DocBoardScannerHelper.ensureSubjectDir(
-                            context = context,
-                            subject = subject,
-                        )
-                        val out = File(
-                            dir,
-                            "Scan_${System.currentTimeMillis()}.png",
-                        )
-                        FileOutputStream(out).use { s ->
-                            scanned.compress(
-                                android.graphics.Bitmap.CompressFormat.PNG,
-                                100,
-                                s,
+                        val safeSubject = subject.trim()
+                            .replace(
+                                Regex("""[\\/:*?"<>|\s]+"""),
+                                "_",
                             )
+                            .ifBlank { "General" }
+                        try {
+                            MoshaghelStorageManager.writeAtomicallyWithResult(
+                                context = context,
+                                folder = MoshaghelFolder.DOCUMENTS,
+                                desiredName = "Scan_${safeSubject}_${System.currentTimeMillis()}.png",
+                                mimeType = "image/png",
+                            ) { out ->
+                                scanned.compress(
+                                    android.graphics.Bitmap.CompressFormat.PNG,
+                                    100,
+                                    out,
+                                )
+                            }.getOrThrow()
+                        } finally {
+                            scanned.recycle()
+                            bmp.recycle()
                         }
-                        scanned.recycle()
-                        bmp.recycle()
-                        out.name
                     }
                 }
-                Toast.makeText(
-                    context,
-                    saved.getOrElse { it.message ?: "Error" },
-                    Toast.LENGTH_SHORT,
-                ).show()
+                val saved = res.getOrNull()
+                if (saved != null) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.storage_saved_to, saved.relativePath),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    onSaved(saved)
+                } else {
+                    Toast.makeText(
+                        context,
+                        res.exceptionOrNull()?.message ?: "Error",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
         }
     }
@@ -352,7 +433,7 @@ private fun SizeEstimatorDialog(onDismiss: () -> Unit) {
     )
     val freeBytes = remember {
         StorageEstimatorHelper.getAvailableBytes(
-            context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
+            MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.RECORDINGS),
         )
     }
     val remMins = StorageEstimatorHelper.estimateRemainingMinutes(
@@ -585,7 +666,10 @@ private fun ClipboardHistoryDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun VoiceMemoDialog(onDismiss: () -> Unit) {
+private fun VoiceMemoDialog(
+    onSaved: (MoshaghelSaveResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     var subject by remember { mutableStateOf("") }
     var isRecording by remember { mutableStateOf(false) }
@@ -604,7 +688,7 @@ private fun VoiceMemoDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = {
-            if (isRecording) VoiceMemoHelper.stopRecording()
+            if (isRecording) VoiceMemoHelper.stopRecording(context)
             onDismiss()
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -621,12 +705,20 @@ private fun VoiceMemoDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         if (isRecording) {
-                            val file = VoiceMemoHelper.stopRecording()
+                            val res = VoiceMemoHelper.stopRecording(context)
                             isRecording = false
-                            file?.let {
+                            val saved = res?.getOrNull()
+                            if (saved != null) {
                                 Toast.makeText(
                                     context,
-                                    it.name,
+                                    context.getString(R.string.storage_saved_to, saved.relativePath),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                                onSaved(saved)
+                            } else if (res != null && res.isFailure) {
+                                Toast.makeText(
+                                    context,
+                                    res.exceptionOrNull()?.message ?: "Error",
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
@@ -656,7 +748,7 @@ private fun VoiceMemoDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (isRecording) VoiceMemoHelper.stopRecording()
+                    if (isRecording) VoiceMemoHelper.stopRecording(context)
                     onDismiss()
                 },
             ) {

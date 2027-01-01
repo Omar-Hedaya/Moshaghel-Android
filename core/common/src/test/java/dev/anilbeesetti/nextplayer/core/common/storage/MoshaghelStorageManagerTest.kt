@@ -35,17 +35,29 @@ class MoshaghelStorageManagerTest {
 
     @Test
     fun relativePathsPointUnderDownloadMoshaghel() {
-        assertTrue(
-            MoshaghelStorageManager.displayPathFor(MoshaghelFolder.RECORDINGS) ==
-                "Download/Moshaghel/Recordings",
+        val expectedSubfolders = listOf(
+            MoshaghelFolder.RECORDINGS to "Recordings",
+            MoshaghelFolder.SCREENSHOTS to "Screenshots",
+            MoshaghelFolder.CLIPS to "Clips",
+            MoshaghelFolder.AUDIO to "Audio",
+            MoshaghelFolder.SUBTITLES to "Subtitles",
+            MoshaghelFolder.BACKUPS to "Backups",
+            MoshaghelFolder.DOCUMENTS to "Documents",
+            MoshaghelFolder.TEMP to "Temp",
         )
-        assertTrue(
-            MoshaghelStorageManager.displayPathFor(MoshaghelFolder.SCREENSHOTS) ==
-                "Download/Moshaghel/Screenshots",
+        expectedSubfolders.forEach { (folder, sub) ->
+            assertEquals(
+                "Download/Moshaghel/$sub",
+                MoshaghelStorageManager.displayPathFor(folder),
+            )
+        }
+        assertEquals(
+            "Download/Moshaghel/Documents/Moshaghel_Docs_1.pdf",
+            MoshaghelStorageManager.displaySavedPath(
+                MoshaghelFolder.DOCUMENTS,
+                "Moshaghel_Docs_1.pdf",
+            ),
         )
-        assertTrue(
-            MoshaghelStorageManager.displayPathFor(MoshaghelFolder.TEMP) ==
-                "Download/Moshaghel/Temp",
-        )
+        assertTrue(MoshaghelFolder.TEMP.supportsNoMedia)
     }
 }

@@ -1014,4 +1014,5 @@
     <string name="storage_reset_default">إعادة تعيين إلى Download/Moshaghel</string>
     <string name="storage_migrate_legacy">نقل اللقطات القديمة (%1$d)</string>
     <string name="storage_migrated_done">تم نقل %1$d ملف إلى Download/Moshaghel</string>
+    <string name="storage_saved_to">تم الحفظ في: %1$s</string>
 </resources>

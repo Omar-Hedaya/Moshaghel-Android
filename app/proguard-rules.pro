@@ -63,4 +63,5 @@
 
 # Centralized storage manager models and SAF/MediaStore helpers.
 -keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager { *; }
+-keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult { *; }
 -keep enum dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder { *; }
