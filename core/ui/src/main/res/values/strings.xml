@@ -834,4 +834,21 @@
     <string name="cache_cat_subtitles">Generated subtitles &amp; audio</string>
     <string name="cache_cat_updates">Downloaded updates</string>
     <string name="cache_cat_models">Offline speech models</string>
+    <string name="bg_audio_controls">Background audio</string>
+    <string name="bg_audio_keep_playing">Keep playing in background</string>
+    <string name="bg_audio_skip_step">Notification skip step</string>
+    <string name="bg_audio_track_toggle">Show audio track toggle</string>
+    <string name="sub_lang_style_title">Per-language subtitle style</string>
+    <string name="sub_lang_font_size">Font size: %1$dsp</string>
+    <string name="sub_color_white">White</string>
+    <string name="sub_color_yellow">Yellow</string>
+    <string name="sub_color_cyan">Cyan</string>
+    <string name="quick_sub_toggle">Subtitle toggle</string>
+    <string name="quick_sub_hide">Hide subtitles</string>
+    <string name="quick_sub_show">Show subtitles</string>
+    <string name="track_mismatch_hint">Preferred language (%1$s) not found in this file</string>
+    <string name="quick_return_point">Return point</string>
+    <string name="quick_return_point_label">Back to %1$s</string>
+    <string name="folder_density_compact">Compact</string>
+    <string name="folder_density_detailed">Detailed</string>
 </resources>

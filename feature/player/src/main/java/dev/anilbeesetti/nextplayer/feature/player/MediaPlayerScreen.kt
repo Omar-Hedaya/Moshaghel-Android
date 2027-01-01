@@ -506,6 +506,14 @@ internal fun MediaPlayerContent(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+        if (!playerTools.trackMismatchHintDismissed && !playerTools.isAudioOnlyDimActive) {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.TrackMismatchHintBanner(
+                player = player,
+                preferredLang = java.util.Locale.getDefault().language.ifBlank { "ar" },
+                onDismiss = { playerTools.trackMismatchHintDismissed = true },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
         androidx.compose.runtime.LaunchedEffect(
             playerTools.audioProfile,
             playerTools.currentMediaUri,
@@ -690,6 +698,21 @@ internal fun MediaPlayerContent(
             dev.anilbeesetti.nextplayer.feature.player.moshaghel.CropZoomDialog(
                 initialFrame = playerTools.cropZoomFrame,
                 onSave = { updated -> playerTools.saveCropZoom(updated) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.BACKGROUND_AUDIO -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.BackgroundAudioDialog(
+                settings = playerTools.backgroundAudioSettings,
+                onSave = { updated -> playerTools.saveBackgroundAudio(updated) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SUB_LANG_STYLE -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.PerLanguageSubtitleDialog(
+                context = context,
                 onDismiss = { playerTools.activeDialog = null },
             )
         }

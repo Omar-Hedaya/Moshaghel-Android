@@ -466,6 +466,47 @@ internal fun MediaPickerScreenContent(
                                             )
                                         }
                                     }
+                                    item(key = "row_density_toggle") {
+                                        var density by remember {
+                                            mutableStateOf(
+                                                dev.anilbeesetti.nextplayer.feature.videopicker
+                                                    .moshaghel.FolderRowDensityStore
+                                                    .load(favContext),
+                                            )
+                                        }
+                                        val isCompact = density ==
+                                            dev.anilbeesetti.nextplayer.feature.videopicker
+                                                .moshaghel.FolderRowDensity.COMPACT
+                                        androidx.compose.material3.FilterChip(
+                                            selected = isCompact,
+                                            onClick = {
+                                                val next = if (isCompact) {
+                                                    dev.anilbeesetti.nextplayer.feature.videopicker
+                                                        .moshaghel.FolderRowDensity.DETAILED
+                                                } else {
+                                                    dev.anilbeesetti.nextplayer.feature.videopicker
+                                                        .moshaghel.FolderRowDensity.COMPACT
+                                                }
+                                                density = next
+                                                dev.anilbeesetti.nextplayer.feature.videopicker
+                                                    .moshaghel.FolderRowDensityStore.save(
+                                                        context = favContext,
+                                                        density = next,
+                                                    )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(
+                                                        if (isCompact) {
+                                                            R.string.folder_density_compact
+                                                        } else {
+                                                            R.string.folder_density_detailed
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                                 if (isAllEmpty) {
                                     NoVideosFound(contentPadding = updatedScaffoldPadding)

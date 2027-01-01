@@ -68,6 +68,9 @@ internal fun PlayerSeekbar(
     var isScrubbing by remember { mutableStateOf(value = false) }
     var lastSeekChapterIndex by remember(chapters) { mutableStateOf<Int?>(value = null) }
     val onValueChange: (Float) -> Unit = { value ->
+        if (!isScrubbing) {
+            playerTools?.lastPreSeekPositionMs = position.toLong().coerceAtLeast(0L)
+        }
         isScrubbing = true
         playerTools?.scrubPreviewPositionMs = value.toLong().coerceAtLeast(0L)
         val chapterIndex = chapters.currentChapterIndex(value.toLong())

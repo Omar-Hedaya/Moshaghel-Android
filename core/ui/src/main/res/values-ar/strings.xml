@@ -855,4 +855,21 @@
     <string name="cache_cat_subtitles">الترجمات المولّدة والصوت المؤقت</string>
     <string name="cache_cat_updates">التحديثات المحمّلة</string>
     <string name="cache_cat_models">نماذج التعرف الصوتي</string>
+    <string name="bg_audio_controls">صوت في الخلفية</string>
+    <string name="bg_audio_keep_playing">استمرار التشغيل في الخلفية</string>
+    <string name="bg_audio_skip_step">مقدار التخطي في الإشعار</string>
+    <string name="bg_audio_track_toggle">إظهار زر تبديل المسار الصوتي</string>
+    <string name="sub_lang_style_title">تنسيق الترجمة لكل لغة</string>
+    <string name="sub_lang_font_size">حجم الخط: %1$dsp</string>
+    <string name="sub_color_white">أبيض</string>
+    <string name="sub_color_yellow">أصفر</string>
+    <string name="sub_color_cyan">سماوي</string>
+    <string name="quick_sub_toggle">تبديل الترجمة</string>
+    <string name="quick_sub_hide">إخفاء الترجمة</string>
+    <string name="quick_sub_show">إظهار الترجمة</string>
+    <string name="track_mismatch_hint">اللغة المفضلة (%1$s) غير متوفرة في هذا الملف</string>
+    <string name="quick_return_point">نقطة العودة</string>
+    <string name="quick_return_point_label">العودة إلى %1$s</string>
+    <string name="folder_density_compact">مضغوط</string>
+    <string name="folder_density_detailed">مفصّل</string>
 </resources>

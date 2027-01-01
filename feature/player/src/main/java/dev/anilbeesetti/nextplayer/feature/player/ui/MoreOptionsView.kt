@@ -435,6 +435,60 @@ private fun MoreOptionsButtons(
                         onCheckedChange = playerTools::setScreenshotStamp,
                     )
                 }
+                item(key = R.string.bg_audio_controls) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.bg_audio_controls),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.BACKGROUND_AUDIO },
+                    )
+                }
+                item(key = R.string.sub_lang_style_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.sub_lang_style_title),
+                        painter = rememberVectorPainter(NextIcons.Subtitle),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SUB_LANG_STYLE },
+                    )
+                }
+                item(key = R.string.quick_sub_toggle) {
+                    MoreOptionButton(
+                        label = stringResource(
+                            if (playerTools.subtitlesQuickHidden) {
+                                R.string.quick_sub_show
+                            } else {
+                                R.string.quick_sub_hide
+                            },
+                        ),
+                        painter = rememberVectorPainter(NextIcons.Subtitle),
+                        onClick = {
+                            val nextHidden = !playerTools.subtitlesQuickHidden
+                            playerTools.subtitlesQuickHidden = nextHidden
+                            player.trackSelectionParameters = player.trackSelectionParameters
+                                .buildUpon()
+                                .setTrackTypeDisabled(
+                                    androidx.media3.common.C.TRACK_TYPE_TEXT,
+                                    nextHidden,
+                                )
+                                .build()
+                        },
+                    )
+                }
+                playerTools.lastPreSeekPositionMs?.let { returnPos ->
+                    item(key = R.string.quick_return_point) {
+                        MoreOptionButton(
+                            label = stringResource(
+                                R.string.quick_return_point_label,
+                                dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .formatTimestamp(returnPos),
+                            ),
+                            painter = rememberVectorPainter(NextIcons.History),
+                            onClick = {
+                                if (player.isCurrentMediaItemSeekable) {
+                                    player.seekTo(returnPos)
+                                }
+                            },
+                        )
+                    }
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

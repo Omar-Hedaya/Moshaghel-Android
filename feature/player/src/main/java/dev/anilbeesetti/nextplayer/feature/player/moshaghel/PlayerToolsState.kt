@@ -87,6 +87,8 @@ enum class ActiveToolDialog {
     SLOW_MO_PITCH,
     CROSS_FILE_JUMP,
     CROP_ZOOM,
+    BACKGROUND_AUDIO,
+    SUB_LANG_STYLE,
 }
 
 @Stable
@@ -103,6 +105,9 @@ class PlayerToolsController(
     var isSmartLockActive by mutableStateOf(false)
     var isLectureModeActive by mutableStateOf(false)
     var scrubPreviewPositionMs by mutableStateOf<Long?>(null)
+    var lastPreSeekPositionMs by mutableStateOf<Long?>(null)
+    var subtitlesQuickHidden by mutableStateOf(false)
+    var trackMismatchHintDismissed by mutableStateOf(false)
     var resourceHintDismissed by mutableStateOf(false)
     var lowBatteryHintDismissed by mutableStateOf(false)
     var stampScreenshot by mutableStateOf(
@@ -110,6 +115,7 @@ class PlayerToolsController(
     )
     var cropZoomFrame by mutableStateOf(CropZoomFrame())
     var slideSnapCount by mutableStateOf(0)
+    var backgroundAudioSettings by mutableStateOf(BackgroundAudioStore.load(appContext))
     var silenceSkipSettings by mutableStateOf(SilenceSkipStore.load(appContext))
     var audioProfile by mutableStateOf(MediaAudioProfile())
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
@@ -138,6 +144,9 @@ class PlayerToolsController(
         introSkippedForCurrentMedia = false
         resourceHintDismissed = false
         lowBatteryHintDismissed = false
+        trackMismatchHintDismissed = false
+        lastPreSeekPositionMs = null
+        subtitlesQuickHidden = false
         scrubPreviewPositionMs = null
         abLoopPoints = AbLoopPoints()
         currentFolderKey = mediaKey?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
@@ -178,6 +187,14 @@ class PlayerToolsController(
                 mediaKey = mediaKey,
             )
         }
+    }
+
+    fun saveBackgroundAudio(settings: BackgroundAudioSettings) {
+        backgroundAudioSettings = settings
+        BackgroundAudioStore.save(
+            context = appContext,
+            settings = settings,
+        )
     }
 
     fun setScreenshotStamp(enabled: Boolean) {
