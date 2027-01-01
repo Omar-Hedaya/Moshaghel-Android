@@ -469,6 +469,47 @@ internal fun MediaPlayerContent(
                 onUnlock = { playerTools.isSmartLockActive = false },
             )
         }
+        playerTools.scrubPreviewPositionMs?.let { scrubPos ->
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.ScrubPreviewOverlay(
+                mediaUri = playerTools.currentMediaUri,
+                positionMs = scrubPos,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        dev.anilbeesetti.nextplayer.feature.player.moshaghel.LectureModeController(
+            active = playerTools.isLectureModeActive,
+            onExit = { playerTools.isLectureModeActive = false },
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
+        if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
+            val isSw = state.decoderServiceState.videoMode ==
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG
+            val fileSizeBytes = remember(playerTools.currentMediaUri) {
+                val uri = playerTools.currentMediaUri
+                if (uri?.scheme == "file") {
+                    uri.path?.let { java.io.File(it).length() } ?: 0L
+                } else {
+                    0L
+                }
+            }
+            val isLarge = fileSizeBytes >= 1_500L * 1024L * 1024L
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.ResourceHintBanner(
+                isLargeFile = isLarge,
+                isSoftwareDecoder = isSw,
+                onDismiss = { playerTools.resourceHintDismissed = true },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+        androidx.compose.runtime.LaunchedEffect(
+            playerTools.audioProfile,
+            playerTools.currentMediaUri,
+        ) {
+            val exo = player as? androidx.media3.exoplayer.ExoPlayer ?: return@LaunchedEffect
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioEffectsApplier.applyProfile(
+                audioSessionId = exo.audioSessionId,
+                profile = playerTools.audioProfile,
+            )
+        }
     }
 
     when (playerTools.activeDialog) {
@@ -603,6 +644,23 @@ internal fun MediaPlayerContent(
             dev.anilbeesetti.nextplayer.feature.player.moshaghel.OfflineAutoSubtitleDialog(
                 player = player,
                 mediaTools = playerTools,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SILENCE_SKIP -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SilenceSkipDialog(
+                settings = playerTools.silenceSkipSettings,
+                onSave = { updated -> playerTools.saveSilenceSkip(updated) },
+                onResetSaved = { playerTools.resetSilenceSaved() },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.AUDIO_PROFILE -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioProfileDialog(
+                initialProfile = playerTools.audioProfile,
+                onSave = { updated -> playerTools.saveAudioProfile(updated) },
                 onDismiss = { playerTools.activeDialog = null },
             )
         }

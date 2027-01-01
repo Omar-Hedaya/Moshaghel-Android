@@ -793,4 +793,26 @@
     <string name="auto_subtitle_regenerate">Regenerate</string>
     <string name="auto_subtitle_attached">Auto subtitles attached</string>
     <string name="auto_subtitle_no_media">No active media found</string>
+    <string name="silence_skip">Silence skip</string>
+    <string name="silence_skip_enable">Skip long silent segments</string>
+    <string name="silence_skip_min_duration">Minimum silence duration</string>
+    <string name="silence_skip_saved">Time saved: %1$s</string>
+    <string name="audio_profile_title">Audio profile</string>
+    <string name="audio_profile_boost">Volume boost: %1$d%%</string>
+    <string name="audio_profile_eq">EQ preset</string>
+    <string name="audio_profile_delay">Audio delay: %1$dms</string>
+    <string name="audio_eq_flat">Flat</string>
+    <string name="audio_eq_voice">Voice</string>
+    <string name="audio_eq_bass">Bass</string>
+    <string name="audio_eq_treble">Treble</string>
+    <string name="audio_eq_night">Night</string>
+    <string name="audio_level_normalization">Audio level normalization</string>
+    <string name="subtitle_fine_tune_ms">Fine-tune offset: %1$dms</string>
+    <string name="lecture_mode">Lecture mode</string>
+    <string name="lecture_mode_active">Lecture mode (tap to exit)</string>
+    <string name="export_chapters_bookmarks">Export chapters &amp; bookmarks</string>
+    <string name="instant_resume">Resume last</string>
+    <string name="filter_in_progress">Unfinished</string>
+    <string name="resource_hint_sw_decoder">Software decoder active — higher battery &amp; heat usage</string>
+    <string name="resource_hint_large_file">Large file — consider hardware decoding for battery life</string>
 </resources>

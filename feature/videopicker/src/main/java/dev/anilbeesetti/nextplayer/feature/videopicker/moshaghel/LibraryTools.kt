@@ -6,6 +6,7 @@ import dev.anilbeesetti.nextplayer.core.model.Video
 
 enum class QuickFilter {
     ALL,
+    IN_PROGRESS,
     MKV,
     MP4,
     MIN_5M,
@@ -66,6 +67,10 @@ internal fun matchesQuickFilter(
     val format = video.format?.lowercase().orEmpty()
     return when (filter) {
         QuickFilter.ALL -> true
+        QuickFilter.IN_PROGRESS -> {
+            val pos = video.playbackPosition
+            pos == null || (pos >= 0L && (video.duration <= 0L || pos < (video.duration * 0.95).toLong()))
+        }
         QuickFilter.MKV -> nameExt == "mkv" ||
             pathExt == "mkv" ||
             format == "video/x-matroska" ||

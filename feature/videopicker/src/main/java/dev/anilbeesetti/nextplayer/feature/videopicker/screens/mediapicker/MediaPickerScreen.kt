@@ -398,9 +398,34 @@ internal fun MediaPickerScreenContent(
                                             }
                                         }
                                     }
+                                    if (state.folderName == null && state.recentlyPlayedVideo != null) {
+                                        val lastVideo = state.recentlyPlayedVideo
+                                        item(key = "instant_resume") {
+                                            androidx.compose.material3.AssistChip(
+                                                onClick = {
+                                                    onAction(
+                                                        MediaPickerAction.OnPlayVideo(
+                                                            uri = android.net.Uri.parse(
+                                                                lastVideo.uriString,
+                                                            ),
+                                                        ),
+                                                    )
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = stringResource(
+                                                            R.string.instant_resume,
+                                                        ),
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
                                     val filterItems = listOf(
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                             .QuickFilter.ALL to R.string.filter_all,
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.IN_PROGRESS to R.string.filter_in_progress,
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                             .QuickFilter.MIN_5M to R.string.filter_5m,
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel

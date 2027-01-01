@@ -814,4 +814,26 @@
     <string name="auto_subtitle_regenerate">إعادة التوليد</string>
     <string name="auto_subtitle_attached">تم إرفاق الترجمة التلقائية</string>
     <string name="auto_subtitle_no_media">لا يوجد فيديو نشط</string>
+    <string name="silence_skip">تخطي الصمت</string>
+    <string name="silence_skip_enable">تخطي فترات الصمت الطويلة</string>
+    <string name="silence_skip_min_duration">الحد الأدنى لمدة الصمت</string>
+    <string name="silence_skip_saved">الوقت الموفّر: %1$s</string>
+    <string name="audio_profile_title">ملف الصوت</string>
+    <string name="audio_profile_boost">رفع الصوت: %1$d%%</string>
+    <string name="audio_profile_eq">مُعادل الصوت</string>
+    <string name="audio_profile_delay">تأخير الصوت: %1$d مللي ثانية</string>
+    <string name="audio_eq_flat">متوازن</string>
+    <string name="audio_eq_voice">صوت / محاضرة</string>
+    <string name="audio_eq_bass">جهير</string>
+    <string name="audio_eq_treble">حاد</string>
+    <string name="audio_eq_night">ليلي</string>
+    <string name="audio_level_normalization">موازنة مستوى الصوت</string>
+    <string name="subtitle_fine_tune_ms">ضبط دقيق: %1$d مللي ثانية</string>
+    <string name="lecture_mode">وضع المحاضرة</string>
+    <string name="lecture_mode_active">وضع المحاضرة (اضغط للخروج)</string>
+    <string name="export_chapters_bookmarks">تصدير الفصول والعلامات</string>
+    <string name="instant_resume">استكمال الأخير</string>
+    <string name="filter_in_progress">غير مكتمل</string>
+    <string name="resource_hint_sw_decoder">المُفكّك البرمجي نشط — استهلاك أعلى للبطارية والحرارة</string>
+    <string name="resource_hint_large_file">ملف كبير — يُفضّل المُفكّك العتادي لتوفير البطارية</string>
 </resources>

@@ -293,6 +293,7 @@ fun BookmarksDialog(
     onJumpToBookmark: (Long) -> Unit,
     onDeleteBookmark: (String) -> Unit,
     onDismiss: () -> Unit,
+    onExport: (() -> Unit)? = null,
 ) {
     var titleInput by remember { mutableStateOf("") }
 
@@ -332,6 +333,14 @@ fun BookmarksDialog(
                         text = "${stringResource(R.string.add_bookmark)} " +
                             "(${formatTimestamp(currentPositionMs)})",
                     )
+                }
+                if (onExport != null && bookmarks.isNotEmpty()) {
+                    FilledTonalButton(
+                        onClick = onExport,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = stringResource(R.string.export_chapters_bookmarks))
+                    }
                 }
 
                 if (bookmarks.isEmpty()) {

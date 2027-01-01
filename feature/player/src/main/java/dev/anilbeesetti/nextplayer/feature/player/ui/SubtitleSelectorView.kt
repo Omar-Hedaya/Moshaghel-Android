@@ -241,6 +241,45 @@ fun BoxScope.SubtitleSelectorView(
                     Text(text = stringResource(R.string.subtitle_delay_plus))
                 }
             }
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.subtitle_fine_tune_ms,
+                    subtitleOptionsState.delayMilliseconds,
+                ),
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+            )
+            androidx.compose.material3.Slider(
+                enabled = subtitleOptionsState.isTimingReady,
+                value = subtitleOptionsState.delayMilliseconds.toFloat().coerceIn(
+                    -2000f,
+                    2000f,
+                ),
+                onValueChange = { raw ->
+                    val snapped = ((raw / 10f).toLong() * 10L)
+                    subtitleOptionsState.setDelay(delayMillis = snapped)
+                },
+                onValueChangeFinished = subtitleOptionsState::finishDelayAdjustment,
+                valueRange = -2000f..2000f,
+            )
+            val liveCueText = player.currentCues.cues
+                .mapNotNull { it.text?.toString()?.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+            if (liveCueText.isNotEmpty()) {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                    color = androidx.compose.material3.MaterialTheme.colorScheme
+                        .surfaceContainerHighest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = liveCueText,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+            }
             LocalPlayerTools.current?.let { tools ->
                 Spacer(modifier = Modifier.size(12.dp))
                 Row(

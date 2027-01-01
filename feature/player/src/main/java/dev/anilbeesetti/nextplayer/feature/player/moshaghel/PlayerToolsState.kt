@@ -82,6 +82,8 @@ enum class ActiveToolDialog {
     SKIP_OFFSETS,
     WATCH_STATS,
     AUTO_SUBTITLES,
+    SILENCE_SKIP,
+    AUDIO_PROFILE,
 }
 
 @Stable
@@ -96,6 +98,11 @@ class PlayerToolsController(
     var activeDialog by mutableStateOf<ActiveToolDialog?>(null)
     var isAudioOnlyDimActive by mutableStateOf(false)
     var isSmartLockActive by mutableStateOf(false)
+    var isLectureModeActive by mutableStateOf(false)
+    var scrubPreviewPositionMs by mutableStateOf<Long?>(null)
+    var resourceHintDismissed by mutableStateOf(false)
+    var silenceSkipSettings by mutableStateOf(SilenceSkipStore.load(appContext))
+    var audioProfile by mutableStateOf(MediaAudioProfile())
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),
@@ -120,6 +127,8 @@ class PlayerToolsController(
         currentMediaKey = mediaKey
         currentMediaUri = mediaKey?.let { runCatching { Uri.parse(it) }.getOrNull() }
         introSkippedForCurrentMedia = false
+        resourceHintDismissed = false
+        scrubPreviewPositionMs = null
         abLoopPoints = AbLoopPoints()
         currentFolderKey = mediaKey?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
             ?: "default"
@@ -127,6 +136,14 @@ class PlayerToolsController(
             context = appContext,
             folderKey = currentFolderKey,
         )
+        audioProfile = if (mediaKey.isNullOrBlank()) {
+            MediaAudioProfile()
+        } else {
+            MediaAudioProfileStore.load(
+                context = appContext,
+                mediaKey = mediaKey,
+            )
+        }
         bookmarks = if (mediaKey.isNullOrBlank()) {
             emptyList()
         } else {
@@ -135,6 +152,28 @@ class PlayerToolsController(
                 mediaKey = mediaKey,
             )
         }
+    }
+
+    fun saveSilenceSkip(settings: SilenceSkipSettings) {
+        silenceSkipSettings = settings
+        SilenceSkipStore.save(
+            context = appContext,
+            settings = settings,
+        )
+    }
+
+    fun resetSilenceSaved() {
+        silenceSkipSettings = SilenceSkipStore.resetSaved(appContext)
+    }
+
+    fun saveAudioProfile(profile: MediaAudioProfile) {
+        audioProfile = profile
+        val key = currentMediaKey ?: return
+        MediaAudioProfileStore.save(
+            context = appContext,
+            mediaKey = key,
+            profile = profile,
+        )
     }
 
     fun saveSkipOffsets(offsets: SkipOffsets) {

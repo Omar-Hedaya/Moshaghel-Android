@@ -333,6 +333,29 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.silence_skip) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.silence_skip),
+                        painter = rememberVectorPainter(NextIcons.FastForward),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SILENCE_SKIP },
+                    )
+                }
+                item(key = R.string.audio_profile_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.audio_profile_title),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.AUDIO_PROFILE },
+                    )
+                }
+                item(key = R.string.lecture_mode) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.lecture_mode),
+                        painter = rememberVectorPainter(NextIcons.Info),
+                        onClick = {
+                            playerTools.isLectureModeActive = !playerTools.isLectureModeActive
+                        },
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(
