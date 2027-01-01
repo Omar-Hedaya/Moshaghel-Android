@@ -233,4 +233,78 @@ class GitHubAppUpdaterTest {
             ),
         )
     }
+
+    @Test
+    fun `selectBestRelease picks highest valid SemVer non-draft release with apk`() {
+        val releases = listOf(
+            GitHubRelease(
+                tagName = "v1.0.2",
+                assets = listOf(
+                    GitHubAsset(
+                        "Moshaghel-v1.0.2-arm64-v8a.apk",
+                        "https://example.com/v1.0.2.apk",
+                    ),
+                ),
+            ),
+            GitHubRelease(
+                tagName = "v1.0.10",
+                draft = true,
+                assets = listOf(
+                    GitHubAsset(
+                        "Moshaghel-v1.0.10-arm64-v8a.apk",
+                        "https://example.com/v1.0.10.apk",
+                    ),
+                ),
+            ),
+            GitHubRelease(
+                tagName = "nightly-latest",
+                assets = listOf(
+                    GitHubAsset(
+                        "Moshaghel-nightly-arm64-v8a.apk",
+                        "https://example.com/nightly.apk",
+                    ),
+                ),
+            ),
+            GitHubRelease(
+                tagName = "v1.0.9",
+                assets = listOf(
+                    GitHubAsset(
+                        "notes.txt",
+                        "https://example.com/notes.txt",
+                    ),
+                ),
+            ),
+            GitHubRelease(
+                tagName = "v1.0.5",
+                assets = listOf(
+                    GitHubAsset(
+                        "Moshaghel-v1.0.5-arm64-v8a.apk",
+                        "https://example.com/v1.0.5.apk",
+                    ),
+                    GitHubAsset(
+                        "SHA256SUMS.txt",
+                        "https://example.com/SHA256SUMS.txt",
+                    ),
+                ),
+            ),
+        )
+
+        val best = GitHubAppUpdater.selectBestRelease(
+            releases = releases,
+            supportedAbis = listOf("arm64-v8a"),
+        )
+
+        assertEquals(
+            "v1.0.5",
+            best?.release?.tagName,
+        )
+        assertEquals(
+            "Moshaghel-v1.0.5-arm64-v8a.apk",
+            best?.apkAsset?.name,
+        )
+        assertEquals(
+            "SHA256SUMS.txt",
+            best?.checksumAsset?.name,
+        )
+    }
 }

@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
 
 private const val LATEST_RELEASE_URL =
     "https://api.github.com/repos/Omar-Hedaya/Moshaghel-Android/releases/latest"
+private const val RELEASES_LIST_URL =
+    "https://api.github.com/repos/Omar-Hedaya/Moshaghel-Android/releases?per_page=20"
 private const val CHECKSUMS_FILE_NAME = "SHA256SUMS.txt"
 private const val USER_AGENT = "Moshaghel-Android"
 private const val CONNECT_TIMEOUT_MS = 10_000
@@ -33,6 +35,8 @@ data class GitHubRelease(
     val tagName: String,
     val name: String? = null,
     val body: String? = null,
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
     @SerialName("html_url")
     val htmlUrl: String = "",
     val assets: List<GitHubAsset> = emptyList(),
@@ -82,61 +86,111 @@ object GitHubAppUpdater {
     suspend fun checkForUpdate(
         currentVersionName: String,
         releaseApiUrl: String = LATEST_RELEASE_URL,
+        releasesListUrl: String = RELEASES_LIST_URL,
         supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
-            val connection = openConnectionFollowingRedirects(
-                urlString = releaseApiUrl,
-                accept = "application/vnd.github+json",
-            )
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                connection.disconnect()
-                return@withContext UpdateCheckResult.Error(
-                    IllegalStateException("GitHub API returned HTTP $responseCode"),
-                )
-            }
-            val responseBody = connection.inputStream.bufferedReader().use { it.readText() }
-            connection.disconnect()
-
-            val release = json.decodeFromString<GitHubRelease>(responseBody)
-            val remoteVersion = parseVersion(release.tagName)
             val currentVersion = parseVersion(currentVersionName)
-            if (remoteVersion == null || currentVersion == null) {
-                return@withContext UpdateCheckResult.Error(
+                ?: return@withContext UpdateCheckResult.Error(
+                    IllegalStateException("Unable to parse current version: $currentVersionName"),
+                )
+
+            val candidate = fetchLatestValidRelease(
+                latestUrl = releaseApiUrl,
+                listUrl = releasesListUrl,
+                supportedAbis = supportedAbis,
+            ) ?: return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
+
+            val remoteVersion = parseVersion(candidate.release.tagName)
+                ?: return@withContext UpdateCheckResult.Error(
                     IllegalStateException(
-                        "Unable to parse version (remote=${release.tagName}, " +
-                            "current=$currentVersionName)",
+                        "Unable to parse remote version: ${candidate.release.tagName}",
                     ),
                 )
-            }
+
             if (remoteVersion <= currentVersion) {
                 return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
             }
+
+            UpdateCheckResult.UpdateAvailable(update = candidate)
+        } catch (t: Throwable) {
+            UpdateCheckResult.Error(t)
+        }
+    }
+
+    private fun fetchLatestValidRelease(
+        latestUrl: String,
+        listUrl: String,
+        supportedAbis: List<String>,
+    ): AvailableUpdate? {
+        val latestRelease = fetchJson(latestUrl)
+            ?.let { body ->
+                runCatching { json.decodeFromString<GitHubRelease>(body) }.getOrNull()
+            }
+        val latestCandidate = latestRelease?.let {
+            selectBestRelease(
+                releases = listOf(it),
+                supportedAbis = supportedAbis,
+            )
+        }
+
+        // Also fall back to /releases?per_page=20 if /releases/latest is unavailable,
+        // non-SemVer, draft, or missing an APK asset.
+        if (latestCandidate != null) {
+            return latestCandidate
+        }
+
+        val listBody = fetchJson(listUrl) ?: return null
+        val releases = json.decodeFromString<List<GitHubRelease>>(listBody)
+        return selectBestRelease(
+            releases = releases,
+            supportedAbis = supportedAbis,
+        )
+    }
+
+    private fun fetchJson(urlString: String): String? {
+        val connection = openConnectionFollowingRedirects(
+            urlString = urlString,
+            accept = "application/vnd.github+json",
+        )
+        return try {
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                null
+            } else {
+                connection.inputStream.bufferedReader().use { it.readText() }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    internal fun selectBestRelease(
+        releases: List<GitHubRelease>,
+        supportedAbis: List<String>,
+    ): AvailableUpdate? = releases
+        .asSequence()
+        .filter { !it.draft }
+        .mapNotNull { release ->
+            val version = parseVersion(release.tagName) ?: return@mapNotNull null
             val apkAsset = selectApkAsset(
                 assets = release.assets,
                 supportedAbis = supportedAbis,
-            ) ?: return@withContext UpdateCheckResult.Error(
-                IllegalStateException("No APK asset found in release ${release.tagName}"),
-            )
+            ) ?: return@mapNotNull null
             val checksumAsset = release.assets.firstOrNull {
                 it.name.equals(
                     CHECKSUMS_FILE_NAME,
                     ignoreCase = true,
                 )
             }
-
-            UpdateCheckResult.UpdateAvailable(
-                update = AvailableUpdate(
-                    release = release,
-                    apkAsset = apkAsset,
-                    checksumAsset = checksumAsset,
-                ),
+            version to AvailableUpdate(
+                release = release,
+                apkAsset = apkAsset,
+                checksumAsset = checksumAsset,
             )
-        } catch (t: Throwable) {
-            UpdateCheckResult.Error(t)
         }
-    }
+        .maxByOrNull { (version, _) -> version }
+        ?.second
 
     fun getSkippedUpdateTag(context: Context): String? = context
         .getSharedPreferences(
@@ -186,6 +240,37 @@ object GitHubAppUpdater {
         )
     }
 
+    suspend fun findValidCachedApk(
+        context: Context,
+        asset: GitHubAsset,
+        checksumAsset: GitHubAsset? = null,
+    ): File? = withContext(Dispatchers.IO) {
+        val updatesDir = File(
+            context.cacheDir,
+            "updates",
+        )
+        val finalFile = File(
+            updatesDir,
+            sanitizeFileName(asset.name),
+        )
+        if (!finalFile.exists() || finalFile.length() <= 0L) return@withContext null
+        if (asset.size > 0L && finalFile.length() != asset.size) return@withContext null
+
+        if (checksumAsset != null) {
+            val isValid = runCatching {
+                verifyChecksumOrThrow(
+                    apkFile = finalFile,
+                    assetName = asset.name,
+                    checksumAsset = checksumAsset,
+                )
+            }.isSuccess
+            if (!isValid) {
+                return@withContext null
+            }
+        }
+        finalFile
+    }
+
     suspend fun downloadApk(
         context: Context,
         asset: GitHubAsset,
@@ -193,16 +278,29 @@ object GitHubAppUpdater {
         onProgress: (DownloadProgress) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            val cached = findValidCachedApk(
+                context = context,
+                asset = asset,
+                checksumAsset = checksumAsset,
+            )
+            if (cached != null) {
+                val size = cached.length()
+                onProgress(
+                    DownloadProgress(
+                        bytesDownloaded = size,
+                        totalBytes = size,
+                    ),
+                )
+                return@runCatching cached
+            }
+
             val updatesDir = File(
                 context.cacheDir,
                 "updates",
             ).apply { mkdirs() }
             updatesDir.listFiles()?.forEach { existing -> existing.delete() }
 
-            val sanitizedName = asset.name.replace(
-                Regex("[^a-zA-Z0-9._-]"),
-                "_",
-            )
+            val sanitizedName = sanitizeFileName(asset.name)
             val tempFile = File(
                 updatesDir,
                 "$sanitizedName.part",
@@ -280,6 +378,11 @@ object GitHubAppUpdater {
             finalFile
         }
     }
+
+    private fun sanitizeFileName(name: String): String = name.replace(
+        Regex("[^a-zA-Z0-9._-]"),
+        "_",
+    )
 
     private fun verifyChecksumOrThrow(
         apkFile: File,
