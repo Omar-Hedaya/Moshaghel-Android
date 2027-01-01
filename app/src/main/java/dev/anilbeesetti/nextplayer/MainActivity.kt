@@ -201,7 +201,9 @@ class MainActivity : FragmentActivity() {
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     val navState = rememberTopLevelNavState()
-                    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(value = null) }
+                    var availableUpdate by remember {
+                        mutableStateOf<AvailableUpdate?>(value = null)
+                    }
 
                     LaunchedEffect(key1 = Unit) {
                         val result = GitHubAppUpdater.checkForUpdate(
