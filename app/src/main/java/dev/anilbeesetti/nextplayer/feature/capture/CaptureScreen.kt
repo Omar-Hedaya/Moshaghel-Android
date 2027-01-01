@@ -49,6 +49,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,8 +69,11 @@ import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -97,6 +101,8 @@ fun CaptureScreen(
     var showOverlayDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
     var deleteTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
+    var optimizingName by remember { mutableStateOf<String?>(null) }
+    var optimizeProgress by remember { mutableFloatStateOf(0f) }
     var renameInput by remember { mutableStateOf("") }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var pendingScreenshot by remember { mutableStateOf(false) }
@@ -567,6 +573,7 @@ fun CaptureScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(
+                            CaptureQuality.AUTO to R.string.capture_quality_auto,
                             CaptureQuality.STANDARD to R.string.capture_quality_standard,
                             CaptureQuality.HIGH to R.string.capture_quality_high,
                         ).forEach { (quality, labelRes) ->
@@ -577,6 +584,30 @@ fun CaptureScreen(
                             )
                         }
                     }
+
+                    Text(
+                        text = stringResource(R.string.capture_codec),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            CaptureCodec.H264 to "\u200EH.264\u200E",
+                            CaptureCodec.HEVC to "\u200EH.265 (HEVC)\u200E",
+                        ).forEach { (codec, label) ->
+                            FilterChip(
+                                selected = settings.codec == codec,
+                                onClick = { updateSettings(settings.copy(codec = codec)) },
+                                label = { Text(text = label) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.capture_codec_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
                     Text(
                         text = stringResource(R.string.capture_countdown_toggle),
@@ -813,6 +844,56 @@ fun CaptureScreen(
                             Icon(
                                 imageVector = NextIcons.Delete,
                                 contentDescription = stringResource(R.string.delete),
+                            )
+                        }
+                    }
+                    if (item.isVideo) {
+                        val busy = optimizingName == item.name
+                        TextButton(
+                            enabled = optimizingName == null,
+                            onClick = {
+                                optimizingName = item.name
+                                optimizeProgress = 0f
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        CaptureCompressor.compress(
+                                            context = context,
+                                            source = item.file,
+                                            cancelled = AtomicBoolean(false),
+                                            onProgress = { optimizeProgress = it },
+                                        )
+                                    }
+                                    optimizingName = null
+                                    result.onSuccess { saved ->
+                                        capturedItems = CaptureDirectoryManager.listCapturedItems(context)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                R.string.storage_saved_to,
+                                                MoshaghelStorageManager.displaySavedPath(
+                                                    saved.folder,
+                                                    saved.fileName,
+                                                ),
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.capture_optimize_failed),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = if (busy) {
+                                    stringResource(R.string.capture_optimize_running) +
+                                        " \u200E${(optimizeProgress * 100).toInt()}%\u200E"
+                                } else {
+                                    stringResource(R.string.capture_optimize_share)
+                                },
                             )
                         }
                     }

@@ -1018,4 +1018,10 @@
     <string name="capture_hide_bubble">إخفاء الفقاعة العائمة</string>
     <string name="capture_collapse_bubble">طي الشريط</string>
     <string name="storage_no_folder_handler">لا يوجد مدير ملفات متاح لفتح هذا المجلد</string>
+    <string name="capture_quality_auto">تلقائي (ذكي)</string>
+    <string name="capture_codec">ترميز الفيديو</string>
+    <string name="capture_codec_note">يستخدم H.265 مشفّر الجهاز فقط، ويعود تلقائيًا إلى H.264 إن لم يكن مدعومًا.</string>
+    <string name="capture_optimize_share">تحسين / ضغط للمشاركة</string>
+    <string name="capture_optimize_running">جارٍ التحسين…</string>
+    <string name="capture_optimize_failed">تعذّر تحسين هذا الفيديو</string>
 </resources>

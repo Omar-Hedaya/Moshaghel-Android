@@ -69,6 +69,9 @@ class ScreenCaptureService : Service() {
     private val recordingFlag = AtomicBoolean(false)
     private val pausedFlag = AtomicBoolean(false)
 
+    @Volatile
+    private var clock = CaptureClock()
+
     private var videoThread: Thread? = null
     private var audioThread: Thread? = null
     private var tempFile: File? = null
@@ -187,37 +190,11 @@ class ScreenCaptureService : Service() {
         hasAudioTrack = wantsMic || wantsInternal
 
         val started = runCatching {
-            val vFormat = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC,
-                targetWidth,
-                targetHeight,
-            ).apply {
-                setInteger(
-                    MediaFormat.KEY_COLOR_FORMAT,
-                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
-                )
-                setInteger(
-                    MediaFormat.KEY_BIT_RATE,
-                    settings.resolveBitrateBps(),
-                )
-                setInteger(
-                    MediaFormat.KEY_FRAME_RATE,
-                    settings.fps.value,
-                )
-                setInteger(
-                    MediaFormat.KEY_I_FRAME_INTERVAL,
-                    1,
-                )
-            }
-
-            val vCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
-                configure(
-                    vFormat,
-                    null,
-                    null,
-                    MediaCodec.CONFIGURE_FLAG_ENCODE,
-                )
-            }
+            val vCodec = createVideoEncoder(
+                settings = settings,
+                width = targetWidth,
+                height = targetHeight,
+            )
             val inputSurface = vCodec.createInputSurface()
             vCodec.start()
             videoEncoder = vCodec
@@ -247,6 +224,7 @@ class ScreenCaptureService : Service() {
                 null,
             )
 
+            clock = CaptureClock()
             recordingFlag.set(true)
             pausedFlag.set(false)
 
@@ -368,10 +346,67 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    /**
+     * Hardware-only encoder. HEVC is used only if requested and a hardware encoder exists;
+     * any configure failure falls back to hardware-friendly H.264.
+     */
+    private fun createVideoEncoder(
+        settings: CaptureSettings,
+        width: Int,
+        height: Int,
+    ): MediaCodec {
+        val preferred = CaptureEncoderSelector.resolveMime(settings.codec)
+        val attempts = if (preferred == CaptureCodec.H264.mime) {
+            listOf(CaptureCodec.H264.mime)
+        } else {
+            listOf(preferred, CaptureCodec.H264.mime)
+        }
+        var lastError: Throwable? = null
+        for (mime in attempts) {
+            val isHevc = mime == CaptureCodec.HEVC.mime
+            val bitrate = CaptureSettings(
+                resolution = settings.resolution,
+                fps = settings.fps,
+                quality = settings.quality,
+                codec = if (isHevc) CaptureCodec.HEVC else CaptureCodec.H264,
+            ).resolveBitrateBps()
+            val format = MediaFormat.createVideoFormat(mime, width, height).apply {
+                setInteger(
+                    MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+                )
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+                setInteger(MediaFormat.KEY_FRAME_RATE, settings.fps.value)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+                setInteger(
+                    MediaFormat.KEY_BITRATE_MODE,
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+                )
+                // Static screens: re-emit the last frame at a low rate so duration/seek stay clean
+                // without burning CPU; motion is submitted at the full target FPS.
+                setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, IDLE_REPEAT_AFTER_US)
+            }
+            var codec: MediaCodec? = null
+            try {
+                val hwName = CaptureEncoderSelector.hardwareEncoderName(mime)
+                codec = if (hwName != null) {
+                    MediaCodec.createByCodecName(hwName)
+                } else {
+                    MediaCodec.createEncoderByType(mime)
+                }
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                return codec
+            } catch (t: Throwable) {
+                lastError = t
+                runCatching { codec?.release() }
+            }
+        }
+        throw lastError ?: IllegalStateException("No video encoder available")
+    }
+
     private fun drainVideoEncoder() {
         val encoder = videoEncoder ?: return
         val info = MediaCodec.BufferInfo()
-        val startNs = System.nanoTime()
 
         while (recordingFlag.get()) {
             val outIndex = encoder.dequeueOutputBuffer(
@@ -398,7 +433,7 @@ class ScreenCaptureService : Service() {
                     ) {
                         buf.position(info.offset)
                         buf.limit(info.offset + info.size)
-                        info.presentationTimeUs = (System.nanoTime() - startNs) / 1000L
+                        info.presentationTimeUs = clock.nextPtsUs(CaptureClock.TRACK_VIDEO)
                         synchronized(muxerLock) {
                             muxer?.writeSampleData(
                                 videoTrackIndex,
@@ -422,7 +457,6 @@ class ScreenCaptureService : Service() {
         val micBuf = ByteArray(4096)
         val intBuf = ByteArray(4096)
         val mixedBuf = ByteArray(4096)
-        val startNs = System.nanoTime()
 
         while (recordingFlag.get()) {
             if (!pausedFlag.get()) {
@@ -461,7 +495,7 @@ class ScreenCaptureService : Service() {
                             inIdx,
                             0,
                             bytesRead,
-                            (System.nanoTime() - startNs) / 1000L,
+                            clock.nextPtsUs(CaptureClock.TRACK_AUDIO),
                             0,
                         )
                     }
@@ -549,6 +583,7 @@ class ScreenCaptureService : Service() {
     private fun handlePauseResume() {
         if (!recordingFlag.get()) return
         val nextPaused = !pausedFlag.get()
+        if (nextPaused) clock.pause() else clock.resume()
         pausedFlag.set(nextPaused)
         sessionStateInternal.value = sessionStateInternal.value.copy(isPaused = nextPaused)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -810,6 +845,8 @@ class ScreenCaptureService : Service() {
     }
 
     companion object {
+        private const val IDLE_REPEAT_AFTER_US = 500_000L
+
         const val ACTION_START_RECORD = "dev.anilbeesetti.nextplayer.capture.START"
         const val ACTION_PAUSE_RESUME = "dev.anilbeesetti.nextplayer.capture.PAUSE_RESUME"
         const val ACTION_STOP = "dev.anilbeesetti.nextplayer.capture.STOP"

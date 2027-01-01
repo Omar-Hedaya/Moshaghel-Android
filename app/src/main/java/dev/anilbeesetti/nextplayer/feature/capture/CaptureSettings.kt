@@ -48,8 +48,14 @@ enum class CaptureFps(val value: Int) {
 }
 
 enum class CaptureQuality {
+    AUTO,
     STANDARD,
     HIGH,
+}
+
+enum class CaptureCodec(val mime: String) {
+    H264("video/avc"),
+    HEVC("video/hevc"),
 }
 
 enum class CaptureAudioSource {
@@ -64,12 +70,14 @@ data class CaptureSettings(
     val orientation: CaptureOrientation = CaptureOrientation.AUTO,
     val fps: CaptureFps = CaptureFps.FPS_30,
     val audioSource: CaptureAudioSource = CaptureAudioSource.MUTE,
-    val quality: CaptureQuality = CaptureQuality.STANDARD,
+    val quality: CaptureQuality = CaptureQuality.AUTO,
+    val codec: CaptureCodec = CaptureCodec.H264,
     val countdownEnabled: Boolean = true,
     val hideOnRecord: Boolean = true,
     val customTreeUri: String? = null,
 ) {
     fun resolveBitrateBps(): Int {
+        if (quality == CaptureQuality.AUTO) return autoBitrateBps(resolution, fps, codec)
         val baseMbps = when (resolution) {
             CaptureResolution.RES_720P -> if (quality == CaptureQuality.HIGH) 8 else 5
             CaptureResolution.RES_1080P -> if (quality == CaptureQuality.HIGH) 14 else 8
@@ -77,7 +85,32 @@ data class CaptureSettings(
             CaptureResolution.RES_NATIVE -> if (quality == CaptureQuality.HIGH) 16 else 10
         }
         val fpsFactor = if (fps == CaptureFps.FPS_60) 1.35f else 1.0f
-        return (baseMbps * fpsFactor * 1_000_000f).toInt()
+        val codecFactor = if (codec == CaptureCodec.HEVC) HEVC_BITRATE_FACTOR else 1.0f
+        return (baseMbps * fpsFactor * codecFactor * 1_000_000f).toInt()
+    }
+
+    companion object {
+        const val HEVC_BITRATE_FACTOR = 0.65f
+
+        /**
+         * Smart bitrate: enough for crisp text without wasting storage.
+         * ~6 Mbps for 1080p@30, ~11 Mbps for 1080p@60, lower for 720p.
+         */
+        fun autoBitrateBps(
+            resolution: CaptureResolution,
+            fps: CaptureFps,
+            codec: CaptureCodec = CaptureCodec.H264,
+        ): Int {
+            val is60 = fps == CaptureFps.FPS_60
+            val mbps = when (resolution) {
+                CaptureResolution.RES_720P -> if (is60) 5.0f else 3.5f
+                CaptureResolution.RES_1080P -> if (is60) 11.0f else 6.0f
+                CaptureResolution.RES_2K_1440P -> if (is60) 18.0f else 10.0f
+                CaptureResolution.RES_NATIVE -> if (is60) 12.0f else 7.0f
+            }
+            val factor = if (codec == CaptureCodec.HEVC) HEVC_BITRATE_FACTOR else 1.0f
+            return (mbps * factor * 1_000_000f).toInt()
+        }
     }
 }
 
@@ -96,6 +129,7 @@ object CaptureSettingsStore {
     private const val KEY_FPS = "fps"
     private const val KEY_AUDIO = "audio_source"
     private const val KEY_QUALITY = "quality"
+    private const val KEY_CODEC = "codec"
     private const val KEY_COUNTDOWN = "countdown"
     private const val KEY_HIDE = "hide_on_record"
     private const val KEY_TREE_URI = "custom_tree_uri"
@@ -123,7 +157,11 @@ object CaptureSettingsStore {
         )
         val qualityName = prefs.getString(
             KEY_QUALITY,
-            CaptureQuality.STANDARD.name,
+            CaptureQuality.AUTO.name,
+        )
+        val codecName = prefs.getString(
+            KEY_CODEC,
+            CaptureCodec.H264.name,
         )
         return CaptureSettings(
             resolution = CaptureResolution.entries.firstOrNull { it.name == resName }
@@ -135,7 +173,9 @@ object CaptureSettingsStore {
             audioSource = CaptureAudioSource.entries.firstOrNull { it.name == audioName }
                 ?: CaptureAudioSource.MUTE,
             quality = CaptureQuality.entries.firstOrNull { it.name == qualityName }
-                ?: CaptureQuality.STANDARD,
+                ?: CaptureQuality.AUTO,
+            codec = CaptureCodec.entries.firstOrNull { it.name == codecName }
+                ?: CaptureCodec.H264,
             countdownEnabled = prefs.getBoolean(
                 KEY_COUNTDOWN,
                 true,
@@ -179,6 +219,10 @@ object CaptureSettingsStore {
             .putString(
                 KEY_QUALITY,
                 settings.quality.name,
+            )
+            .putString(
+                KEY_CODEC,
+                settings.codec.name,
             )
             .putBoolean(
                 KEY_COUNTDOWN,

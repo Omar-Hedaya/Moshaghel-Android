@@ -997,4 +997,10 @@
     <string name="capture_hide_bubble">Hide floating bubble</string>
     <string name="capture_collapse_bubble">Collapse</string>
     <string name="storage_no_folder_handler">No file manager found to open this folder</string>
+    <string name="capture_quality_auto">Auto (smart)</string>
+    <string name="capture_codec">Video codec</string>
+    <string name="capture_codec_note">H.265 uses the hardware encoder only; falls back to H.264 automatically if unsupported.</string>
+    <string name="capture_optimize_share">Optimize / compress for sharing</string>
+    <string name="capture_optimize_running">Optimizing…</string>
+    <string name="capture_optimize_failed">Could not optimize this video</string>
 </resources>
