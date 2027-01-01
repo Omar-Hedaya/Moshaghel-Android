@@ -1,8 +1,8 @@
 package dev.anilbeesetti.nextplayer.feature.capture
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class CaptureEncodingTest {
 
