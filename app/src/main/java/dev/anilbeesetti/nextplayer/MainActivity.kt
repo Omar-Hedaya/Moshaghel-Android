@@ -315,6 +315,20 @@ class MainActivity : AppCompatActivity() {
                             context = this@MainActivity,
                             backStack = moreStack,
                         )
+                        dev.anilbeesetti.nextplayer.feature.capture.captureEntry(
+                            onPlayVideo = { uriString ->
+                                val playIntent = android.content.Intent(
+                                    this@MainActivity,
+                                    dev.anilbeesetti.nextplayer.feature.player.PlayerActivity::class
+                                        .java,
+                                ).apply {
+                                    action = android.content.Intent.ACTION_VIEW
+                                    data = android.net.Uri.parse(uriString)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                startActivity(playIntent)
+                            },
+                        )
                         settingsNavGraph(backStack = navState.currentStack)
                     }
 

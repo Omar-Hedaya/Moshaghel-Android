@@ -1,0 +1,673 @@
+package dev.anilbeesetti.nextplayer.feature.capture
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.provider.Settings
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import dev.anilbeesetti.nextplayer.core.ui.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CaptureScreen(
+    onPlayVideo: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sessionState by ScreenCaptureService.sessionState.collectAsState()
+
+    var settings by remember { mutableStateOf(CaptureSettingsStore.load(context)) }
+    var capturedItems by remember {
+        mutableStateOf(CaptureDirectoryManager.listCapturedItems(context))
+    }
+    var defaultDirPath by remember {
+        mutableStateOf(CaptureDirectoryManager.ensureDefaultDirectory(context).absolutePath)
+    }
+    var showOverlayDialog by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
+    var deleteTarget by remember { mutableStateOf<CapturedMediaItem?>(null) }
+    var renameInput by remember { mutableStateOf("") }
+    var countdownRemaining by remember { mutableIntStateOf(0) }
+    var pendingScreenshot by remember { mutableStateOf(false) }
+
+    LaunchedEffect(sessionState.lastSavedFile, sessionState.isRecording) {
+        capturedItems = CaptureDirectoryManager.listCapturedItems(context)
+    }
+
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            context.startService(
+                Intent(
+                    context,
+                    CaptureBubbleService::class.java,
+                ),
+            )
+        } else {
+            Toast.makeText(
+                context,
+                context.getString(R.string.capture_overlay_denied),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    val projectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val isShot = pendingScreenshot
+            pendingScreenshot = false
+            val serviceIntent = Intent(
+                context,
+                ScreenCaptureService::class.java,
+            ).apply {
+                action = if (isShot) {
+                    ScreenCaptureService.ACTION_SCREENSHOT
+                } else {
+                    ScreenCaptureService.ACTION_START_RECORD
+                }
+                putExtra(
+                    ScreenCaptureService.EXTRA_RESULT_CODE,
+                    result.resultCode,
+                )
+                putExtra(
+                    ScreenCaptureService.EXTRA_RESULT_DATA,
+                    result.data,
+                )
+            }
+            ContextCompat.startForegroundService(
+                context,
+                serviceIntent,
+            )
+        }
+    }
+
+    val audioPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        val pm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+            as MediaProjectionManager
+        pendingScreenshot = false
+        projectionLauncher.launch(pm.createScreenCaptureIntent())
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            val updated = settings.copy(customTreeUri = uri.toString())
+            settings = updated
+            CaptureSettingsStore.save(
+                context = context,
+                settings = updated,
+            )
+        }
+    }
+
+    fun updateSettings(next: CaptureSettings) {
+        settings = next
+        CaptureSettingsStore.save(
+            context = context,
+            settings = next,
+        )
+    }
+
+    fun triggerStartRecording() {
+        val launchProjection = {
+            if (settings.audioSource == CaptureAudioSource.MIC &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                val pm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                    as MediaProjectionManager
+                pendingScreenshot = false
+                projectionLauncher.launch(pm.createScreenCaptureIntent())
+            }
+        }
+        if (settings.countdownEnabled) {
+            scope.launch {
+                for (sec in 3 downTo 1) {
+                    countdownRemaining = sec
+                    delay(1000L)
+                }
+                countdownRemaining = 0
+                launchProjection()
+            }
+        } else {
+            launchProjection()
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(R.string.capture_tab)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 112.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "actions") {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (countdownRemaining > 0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.capture_countdown_status,
+                                    countdownRemaining,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    if (sessionState.isRecording) {
+                                        context.startService(
+                                            Intent(
+                                                context,
+                                                ScreenCaptureService::class.java,
+                                            ).apply {
+                                                action = ScreenCaptureService.ACTION_STOP
+                                            },
+                                        )
+                                    } else {
+                                        triggerStartRecording()
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (sessionState.isRecording) {
+                                            R.string.capture_stop
+                                        } else {
+                                            R.string.capture_start
+                                        },
+                                    ),
+                                )
+                            }
+                            FilledTonalButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val pm = context.getSystemService(
+                                        Context.MEDIA_PROJECTION_SERVICE,
+                                    ) as MediaProjectionManager
+                                    pendingScreenshot = true
+                                    projectionLauncher.launch(pm.createScreenCaptureIntent())
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.capture_screenshot))
+                            }
+                        }
+                        if (sessionState.isRecording) {
+                            FilledTonalButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    context.startService(
+                                        Intent(
+                                            context,
+                                            ScreenCaptureService::class.java,
+                                        ).apply {
+                                            action = ScreenCaptureService.ACTION_PAUSE_RESUME
+                                        },
+                                    )
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (sessionState.isPaused) {
+                                            R.string.capture_resume
+                                        } else {
+                                            R.string.capture_pause
+                                        },
+                                    ),
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                if (Settings.canDrawOverlays(context)) {
+                                    context.startService(
+                                        Intent(
+                                            context,
+                                            CaptureBubbleService::class.java,
+                                        ),
+                                    )
+                                } else {
+                                    showOverlayDialog = true
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.capture_show_bubble))
+                        }
+                    }
+                }
+            }
+
+            item(key = "settings_divider") {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+
+            item(key = "settings") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.capture_resolution),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CaptureResolution.entries.forEach { res ->
+                            FilterChip(
+                                selected = settings.resolution == res,
+                                onClick = { updateSettings(settings.copy(resolution = res)) },
+                                label = { Text(text = res.label) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.capture_fps),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CaptureFps.entries.forEach { fps ->
+                            FilterChip(
+                                selected = settings.fps == fps,
+                                onClick = { updateSettings(settings.copy(fps = fps)) },
+                                label = { Text(text = "${fps.value} FPS") },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.capture_audio_source),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            CaptureAudioSource.MUTE to R.string.capture_audio_mute,
+                            CaptureAudioSource.MIC to R.string.capture_audio_mic,
+                            CaptureAudioSource.INTERNAL to R.string.capture_audio_internal,
+                        ).forEach { (source, labelRes) ->
+                            FilterChip(
+                                selected = settings.audioSource == source,
+                                onClick = { updateSettings(settings.copy(audioSource = source)) },
+                                label = { Text(text = stringResource(labelRes)) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.capture_bitrate,
+                            settings.bitrateMbps,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            4,
+                            8,
+                            12,
+                        ).forEach { mbps ->
+                            FilterChip(
+                                selected = settings.bitrateMbps == mbps,
+                                onClick = { updateSettings(settings.copy(bitrateMbps = mbps)) },
+                                label = { Text(text = "${mbps} Mbps") },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text = stringResource(R.string.capture_countdown_toggle))
+                        Switch(
+                            checked = settings.countdownEnabled,
+                            onCheckedChange = {
+                                updateSettings(settings.copy(countdownEnabled = it))
+                            },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text = stringResource(R.string.capture_hide_on_record))
+                        Switch(
+                            checked = settings.hideOnRecord,
+                            onCheckedChange = {
+                                updateSettings(settings.copy(hideOnRecord = it))
+                            },
+                        )
+                    }
+                }
+            }
+
+            item(key = "storage_location") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.capture_save_location),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = settings.customTreeUri ?: defaultDirPath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { folderPickerLauncher.launch(null) },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                            )
+                            Spacer(modifier = Modifier.padding(4.dp))
+                            Text(text = stringResource(R.string.capture_choose_folder))
+                        }
+                        if (settings.customTreeUri != null) {
+                            TextButton(
+                                onClick = {
+                                    updateSettings(settings.copy(customTreeUri = null))
+                                    defaultDirPath = CaptureDirectoryManager
+                                        .ensureDefaultDirectory(context)
+                                        .absolutePath
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.watch_stats_reset))
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "list_header") {
+                Text(
+                    text = stringResource(R.string.capture_saved_items),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+
+            if (capturedItems.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        text = stringResource(R.string.capture_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                items(
+                    items = capturedItems,
+                    key = { it.file.absolutePath },
+                ) { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = Formatter.formatShortFileSize(
+                                    context,
+                                    item.sizeBytes,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val uri = CaptureDirectoryManager.getShareUri(
+                                    context = context,
+                                    file = item.file,
+                                )
+                                if (item.isVideo) {
+                                    onPlayVideo(uri.toString())
+                                } else {
+                                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(
+                                            uri,
+                                            "image/*",
+                                        )
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching { context.startActivity(viewIntent) }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.play),
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                CaptureDirectoryManager.shareCapture(
+                                    context = context,
+                                    item = item,
+                                )
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.share),
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                renameTarget = item
+                                renameInput = item.file.nameWithoutExtension
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.rename),
+                            )
+                        }
+                        IconButton(
+                            onClick = { deleteTarget = item },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+            }
+        }
+    }
+
+    if (showOverlayDialog) {
+        AlertDialog(
+            onDismissRequest = { showOverlayDialog = false },
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text(text = stringResource(R.string.capture_overlay_title)) },
+            text = { Text(text = stringResource(R.string.capture_overlay_desc)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showOverlayDialog = false
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        overlayPermissionLauncher.launch(intent)
+                    },
+                ) {
+                    Text(text = stringResource(R.string.capture_overlay_grant))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverlayDialog = false }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    renameTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text(text = stringResource(R.string.rename)) },
+            text = {
+                OutlinedTextField(
+                    value = renameInput,
+                    onValueChange = { renameInput = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        CaptureDirectoryManager.renameCapture(
+                            item = target,
+                            newBaseName = renameInput,
+                        )
+                        capturedItems = CaptureDirectoryManager.listCapturedItems(context)
+                        renameTarget = null
+                    },
+                ) {
+                    Text(text = stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            containerColor = MaterialTheme.colorScheme.background,
+            title = { Text(text = stringResource(R.string.delete)) },
+            text = { Text(text = target.name) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        CaptureDirectoryManager.deleteCapture(target)
+                        capturedItems = CaptureDirectoryManager.listCapturedItems(context)
+                        deleteTarget = null
+                    },
+                ) {
+                    Text(text = stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}

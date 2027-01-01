@@ -103,6 +103,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.feature.capture.CaptureRoute
 import dev.anilbeesetti.nextplayer.feature.more.navigation.MoreRoute
 import dev.anilbeesetti.nextplayer.feature.network.navigation.NetworkRoute
 import dev.anilbeesetti.nextplayer.feature.playlist.navigation.PlaylistListRoute
@@ -135,6 +136,11 @@ enum class TopLevelDestination(
         NextIcons.Network,
         R.string.network,
         TopLevelFabKey.NETWORK,
+    ),
+    CAPTURE(
+        CaptureRoute,
+        NextIcons.Video,
+        R.string.capture_tab,
     ),
     MORE(
         MoreRoute,
