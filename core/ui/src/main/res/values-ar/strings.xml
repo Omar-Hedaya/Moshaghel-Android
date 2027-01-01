@@ -978,4 +978,26 @@
     <string name="tool_pomodoro">مؤقت بومودورو</string>
     <string name="tool_pomodoro_today">جلسات اليوم: %1$d</string>
     <string name="add">إضافة</string>
+    <string name="tool_doc_scanner">ماسح المستندات</string>
+    <string name="tool_doc_scanner_pick">اختر صورة سبورة أو صفحة</string>
+    <string name="tool_images_to_pdf">صور إلى PDF</string>
+    <string name="tool_qr_helper">QR بدون إنترنت</string>
+    <string name="tool_qr_hint">نص أو رابط…</string>
+    <string name="tool_size_estimator">حاسبة الحجم</string>
+    <string name="tool_size_estimated">الحجم المتوقع: %1$s</string>
+    <string name="tool_remaining_capacity">السعة المتبقية: ~%1$d دقيقة</string>
+    <string name="tool_exam_countdown">عداد الامتحانات</string>
+    <string name="tool_exam_name">الامتحان / الموعد</string>
+    <string name="tool_exam_days">عدد الأيام المتبقية</string>
+    <string name="tool_exam_days_left">متبقي %1$d يوم</string>
+    <string name="tool_zip_helper">أداة ZIP</string>
+    <string name="tool_zip_desc">إنشاء واستخراج أرشيفات .zip محليًا بأمان وحماية للمسارات.</string>
+    <string name="tool_clipboard_history">سجل الحافظة</string>
+    <string name="tool_clipboard_empty">لا توجد عناصر منسوخة محفوظة بعد.</string>
+    <string name="tool_metadata_stripper">إزالة البيانات الوصفية</string>
+    <string name="tool_metadata_done">تم حفظ نسخة نظيفة بدون EXIF/GPS</string>
+    <string name="tool_voice_memo">مذكرة صوتية</string>
+    <string name="tool_sha256_checker">فحص SHA-256</string>
+    <string name="tool_sha256_match">البصمة متطابقة ✓</string>
+    <string name="tool_sha256_mismatch">البصمة غير متطابقة!</string>
 </resources>

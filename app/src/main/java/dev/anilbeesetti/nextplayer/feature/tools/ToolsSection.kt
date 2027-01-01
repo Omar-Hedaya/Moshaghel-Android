@@ -144,6 +144,7 @@ fun ToolsSection(
                 onClick = { activeDialog = ActiveUtilityDialog.POMODORO },
             )
         }
+        ToolsExtraSection()
     }
 
     selectedPdfUri?.let { uri ->

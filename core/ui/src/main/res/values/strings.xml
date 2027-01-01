@@ -957,4 +957,26 @@
     <string name="tool_pomodoro">Pomodoro timer</string>
     <string name="tool_pomodoro_today">Sessions today: %1$d</string>
     <string name="add">Add</string>
+    <string name="tool_doc_scanner">Doc scanner</string>
+    <string name="tool_doc_scanner_pick">Pick board/page photo</string>
+    <string name="tool_images_to_pdf">Images to PDF</string>
+    <string name="tool_qr_helper">Offline QR</string>
+    <string name="tool_qr_hint">Text or link…</string>
+    <string name="tool_size_estimator">Size estimator</string>
+    <string name="tool_size_estimated">Estimated size: %1$s</string>
+    <string name="tool_remaining_capacity">Remaining capacity: ~%1$d min</string>
+    <string name="tool_exam_countdown">Exam countdown</string>
+    <string name="tool_exam_name">Exam / deadline</string>
+    <string name="tool_exam_days">Days from now</string>
+    <string name="tool_exam_days_left">%1$d days left</string>
+    <string name="tool_zip_helper">ZIP helper</string>
+    <string name="tool_zip_desc">Create and extract local .zip archives safely with path protection.</string>
+    <string name="tool_clipboard_history">Clipboard history</string>
+    <string name="tool_clipboard_empty">No copied items saved yet.</string>
+    <string name="tool_metadata_stripper">Strip metadata</string>
+    <string name="tool_metadata_done">Clean copy saved without EXIF/GPS metadata</string>
+    <string name="tool_voice_memo">Voice memo</string>
+    <string name="tool_sha256_checker">SHA-256 checker</string>
+    <string name="tool_sha256_match">Checksum matches ✓</string>
+    <string name="tool_sha256_mismatch">Checksum mismatch!</string>
 </resources>
