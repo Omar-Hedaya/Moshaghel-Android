@@ -55,14 +55,27 @@ internal fun matchesQuickFilter(
     video: Video,
     filter: QuickFilter,
 ): Boolean {
-    val ext = video.nameWithExtension.substringAfterLast(
+    val nameExt = video.nameWithExtension.substringAfterLast(
         '.',
         "",
     ).lowercase()
+    val pathExt = video.path.substringAfterLast(
+        '.',
+        "",
+    ).lowercase()
+    val format = video.format?.lowercase().orEmpty()
     return when (filter) {
         QuickFilter.ALL -> true
-        QuickFilter.MKV -> ext == "mkv"
-        QuickFilter.MP4 -> ext == "mp4" || ext == "m4v"
+        QuickFilter.MKV -> nameExt == "mkv" ||
+            pathExt == "mkv" ||
+            format == "video/x-matroska" ||
+            format.contains("matroska") ||
+            format == "mkv"
+        QuickFilter.MP4 -> nameExt == "mp4" ||
+            nameExt == "m4v" ||
+            pathExt == "mp4" ||
+            pathExt == "m4v" ||
+            format.contains("mp4")
         QuickFilter.MIN_5M -> video.duration >= 5L * 60L * 1000L
         QuickFilter.MIN_15M -> video.duration >= 15L * 60L * 1000L
         QuickFilter.MIN_30M -> video.duration >= 30L * 60L * 1000L

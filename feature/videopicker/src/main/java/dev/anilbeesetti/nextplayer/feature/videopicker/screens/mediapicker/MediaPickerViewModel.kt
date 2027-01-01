@@ -36,6 +36,8 @@ import dev.anilbeesetti.nextplayer.core.model.findClosestFolder
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.base.DataState
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.QuickFilter
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.matchesQuickFilter
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.SelectionItem
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -92,6 +95,7 @@ class MediaPickerViewModel(
     )
     override val state: StateFlow<MediaPickerUiState> = stateInternal.asStateFlow()
 
+    private val activeFilterFlow = MutableStateFlow(QuickFilter.ALL)
     private var mediaCollectJob: Job? = null
     private var transferJob: Job? = null
 
@@ -183,6 +187,15 @@ class MediaPickerViewModel(
             )
 
             is MediaPickerAction.DismissAddToPlaylist -> dismissAddToPlaylist()
+
+            is MediaPickerAction.UpdateQuickFilter -> updateQuickFilter(action.filter)
+        }
+    }
+
+    private fun updateQuickFilter(filter: QuickFilter) {
+        activeFilterFlow.value = filter
+        stateInternal.update { currentState ->
+            currentState.copy(activeFilter = filter)
         }
     }
 
@@ -196,8 +209,19 @@ class MediaPickerViewModel(
         stateInternal.update { currentState ->
             currentState.copy(mediaDataState = DataState.Loading)
         }
+        val videoFilter = activeFilterFlow.map { filter ->
+            { video: Video ->
+                matchesQuickFilter(
+                    video = video,
+                    filter = filter,
+                )
+            }
+        }
         mediaCollectJob = viewModelScope.launch {
-            getSortedMediaUseCase(folderPath).collect { content ->
+            getSortedMediaUseCase(
+                folderPath = folderPath,
+                videoFilter = videoFilter,
+            ).collect { content ->
                 stateInternal.update {
                     it.copy(
                         mediaDataState = DataState.Success(value = content.media),
@@ -609,6 +633,7 @@ data class MediaPickerUiState(
     val transferFlow: TransferFlowState = TransferFlowState.Idle,
     val playlists: List<PlaylistSummary> = emptyList(),
     val addToPlaylistState: AddToPlaylistState = AddToPlaylistState(),
+    val activeFilter: QuickFilter = QuickFilter.ALL,
 ) {
     val recentlyPlayedFolder: Folder?
         get() = recentlyPlayedVideo?.let { video ->
@@ -670,4 +695,5 @@ sealed interface MediaPickerAction {
     data class AddSelectionToPlaylist(val playlistId: Long) : MediaPickerAction
     data class CreatePlaylistWithSelection(val name: String) : MediaPickerAction
     data object DismissAddToPlaylist : MediaPickerAction
+    data class UpdateQuickFilter(val filter: QuickFilter) : MediaPickerAction
 }

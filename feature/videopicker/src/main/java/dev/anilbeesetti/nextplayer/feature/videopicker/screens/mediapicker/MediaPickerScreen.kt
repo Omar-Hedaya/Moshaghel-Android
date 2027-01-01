@@ -311,22 +311,20 @@ internal fun MediaPickerScreenContent(
                                 scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
                         )
                         val mediaHolder = state.mediaDataState.value
-                        if (mediaHolder == null ||
+                        val activeFilter = state.activeFilter
+                        val isAllEmpty = mediaHolder == null ||
                             (mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty())
+                        if (isAllEmpty && activeFilter ==
+                            dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                .QuickFilter.ALL
                         ) {
                             NoVideosFound(contentPadding = updatedScaffoldPadding)
-                        } else {
+                        } else if (mediaHolder != null) {
                             val favContext = LocalContext.current
                             var favoritePaths by remember {
                                 mutableStateOf(
                                     dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                         .FavoritesStore.load(favContext),
-                                )
-                            }
-                            var activeFilter by remember {
-                                mutableStateOf(
-                                    dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
-                                        .QuickFilter.ALL,
                                 )
                             }
                             val currentFolderPath = mediaHolder.videos.firstOrNull()?.path
@@ -414,7 +412,11 @@ internal fun MediaPickerScreenContent(
                                         item(key = "flt_${filter.name}") {
                                             androidx.compose.material3.FilterChip(
                                                 selected = activeFilter == filter,
-                                                onClick = { activeFilter = filter },
+                                                onClick = {
+                                                    onAction(
+                                                        MediaPickerAction.UpdateQuickFilter(filter),
+                                                    )
+                                                },
                                                 label = { Text(text = stringResource(labelRes)) },
                                             )
                                         }
@@ -428,28 +430,38 @@ internal fun MediaPickerScreenContent(
                                         item(key = "flt_${filter.name}") {
                                             androidx.compose.material3.FilterChip(
                                                 selected = activeFilter == filter,
-                                                onClick = { activeFilter = filter },
+                                                onClick = {
+                                                    onAction(
+                                                        MediaPickerAction.UpdateQuickFilter(filter),
+                                                    )
+                                                },
                                                 label = { Text(text = label) },
                                             )
                                         }
                                     }
                                 }
-                                MediaView(
-                                    recentlyPlayedVideo = state.recentlyPlayedVideo,
-                                    recentlyPlayedFolder = state.recentlyPlayedFolder,
-                                    mediaHolder = filteredHolder,
-                                    preferences = state.preferences,
-                                    onFolderClick = {
-                                        onAction(MediaPickerAction.OnFolderClick(folderPath = it))
-                                    },
-                                    onVideoClick = {
-                                        onAction(MediaPickerAction.OnPlayVideo(uri = it))
-                                    },
-                                    selectionManager = selectionManager,
-                                    lazyGridState = lazyGridState,
-                                    focusState = focusState,
-                                    contentPadding = updatedScaffoldPadding,
-                                )
+                                if (isAllEmpty) {
+                                    NoVideosFound(contentPadding = updatedScaffoldPadding)
+                                } else {
+                                    MediaView(
+                                        recentlyPlayedVideo = state.recentlyPlayedVideo,
+                                        recentlyPlayedFolder = state.recentlyPlayedFolder,
+                                        mediaHolder = filteredHolder,
+                                        preferences = state.preferences,
+                                        onFolderClick = {
+                                            onAction(
+                                                MediaPickerAction.OnFolderClick(folderPath = it),
+                                            )
+                                        },
+                                        onVideoClick = {
+                                            onAction(MediaPickerAction.OnPlayVideo(uri = it))
+                                        },
+                                        selectionManager = selectionManager,
+                                        lazyGridState = lazyGridState,
+                                        focusState = focusState,
+                                        contentPadding = updatedScaffoldPadding,
+                                    )
+                                }
                             }
                         }
                     }

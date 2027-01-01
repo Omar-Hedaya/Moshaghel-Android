@@ -28,7 +28,10 @@ class GetSortedMediaUseCase(
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(folderPath: String? = null): Flow<MediaPickerContent> {
+    operator fun invoke(
+        folderPath: String? = null,
+        videoFilter: Flow<(Video) -> Boolean> = flowOf { true },
+    ): Flow<MediaPickerContent> {
         val preferences = preferencesRepository.applicationPreferences
         val clock = preferences
             .map { settings ->
@@ -44,12 +47,14 @@ class GetSortedMediaUseCase(
             mediaRepository.observePickerVideos(folderPath = folderPath),
             preferences,
             clock,
-        ) { videos, settings, nowMillis ->
+            videoFilter,
+        ) { videos, settings, nowMillis, predicate ->
             val directVideosOnly =
                 settings.mediaViewMode == MediaViewMode.FOLDERS && folderPath != null
             val included = videos.filter {
                 it.parentPath !in settings.excludeFolders &&
-                    (!directVideosOnly || it.parentPath == folderPath)
+                    (!directVideosOnly || it.parentPath == folderPath) &&
+                    predicate(it)
             }
             val sort = Sort(
                 by = settings.sortBy,
