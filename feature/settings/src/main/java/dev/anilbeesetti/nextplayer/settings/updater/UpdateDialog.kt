@@ -31,7 +31,7 @@ private sealed interface UpdateDialogState {
     data object Idle : UpdateDialogState
     data class Downloading(val progress: DownloadProgress) : UpdateDialogState
     data class ReadyToInstall(val apkFile: File) : UpdateDialogState
-    data object Failed : UpdateDialogState
+    data class Failed(val isChecksumMismatch: Boolean = false) : UpdateDialogState
 }
 
 @Composable
@@ -72,6 +72,7 @@ fun UpdateAvailableDialog(
             val result = GitHubAppUpdater.downloadApk(
                 context = context,
                 asset = update.apkAsset,
+                checksumAsset = update.checksumAsset,
                 onProgress = { progress ->
                     dialogState = UpdateDialogState.Downloading(progress = progress)
                 },
@@ -79,8 +80,10 @@ fun UpdateAvailableDialog(
             result.onSuccess { apkFile ->
                 dialogState = UpdateDialogState.ReadyToInstall(apkFile = apkFile)
                 launchInstaller(apkFile)
-            }.onFailure {
-                dialogState = UpdateDialogState.Failed
+            }.onFailure { error ->
+                dialogState = UpdateDialogState.Failed(
+                    isChecksumMismatch = error is ChecksumMismatchException,
+                )
             }
         }
     }
@@ -149,9 +152,15 @@ fun UpdateAvailableDialog(
                         }
                     }
 
-                    UpdateDialogState.Failed -> {
+                    is UpdateDialogState.Failed -> {
                         Text(
-                            text = stringResource(id = R.string.download_failed),
+                            text = stringResource(
+                                id = if (state.isChecksumMismatch) {
+                                    R.string.update_checksum_failed
+                                } else {
+                                    R.string.download_failed
+                                },
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -194,7 +203,7 @@ fun UpdateAvailableDialog(
                     }
                 }
 
-                UpdateDialogState.Failed -> {
+                is UpdateDialogState.Failed -> {
                     Button(onClick = ::startDownload) {
                         Text(text = stringResource(id = R.string.retry))
                     }

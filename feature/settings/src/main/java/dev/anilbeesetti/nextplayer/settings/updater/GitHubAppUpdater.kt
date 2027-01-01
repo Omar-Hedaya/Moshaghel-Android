@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.Json
 
 private const val LATEST_RELEASE_URL =
     "https://api.github.com/repos/Omar-Hedaya/Moshaghel-Android/releases/latest"
+private const val CHECKSUMS_FILE_NAME = "SHA256SUMS.txt"
 private const val USER_AGENT = "Moshaghel-Android"
 private const val CONNECT_TIMEOUT_MS = 10_000
 private const val READ_TIMEOUT_MS = 30_000
@@ -45,7 +47,10 @@ data class GitHubAsset(
 data class AvailableUpdate(
     val release: GitHubRelease,
     val apkAsset: GitHubAsset,
+    val checksumAsset: GitHubAsset? = null,
 )
+
+class ChecksumMismatchException(message: String) : IllegalStateException(message)
 
 sealed interface UpdateCheckResult {
     data class UpdateAvailable(val update: AvailableUpdate) : UpdateCheckResult
@@ -107,11 +112,18 @@ object GitHubAppUpdater {
             ) ?: return@withContext UpdateCheckResult.Error(
                 IllegalStateException("No APK asset found in release ${release.tagName}"),
             )
+            val checksumAsset = release.assets.firstOrNull {
+                it.name.equals(
+                    CHECKSUMS_FILE_NAME,
+                    ignoreCase = true,
+                )
+            }
 
             UpdateCheckResult.UpdateAvailable(
                 update = AvailableUpdate(
                     release = release,
                     apkAsset = apkAsset,
+                    checksumAsset = checksumAsset,
                 ),
             )
         } catch (t: Throwable) {
@@ -122,6 +134,7 @@ object GitHubAppUpdater {
     suspend fun downloadApk(
         context: Context,
         asset: GitHubAsset,
+        checksumAsset: GitHubAsset? = null,
         onProgress: (DownloadProgress) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
@@ -200,8 +213,102 @@ object GitHubAppUpdater {
                 )
                 tempFile.delete()
             }
+
+            if (checksumAsset != null) {
+                verifyChecksumOrThrow(
+                    apkFile = finalFile,
+                    assetName = asset.name,
+                    checksumAsset = checksumAsset,
+                )
+            }
+
             finalFile
         }
+    }
+
+    private fun verifyChecksumOrThrow(
+        apkFile: File,
+        assetName: String,
+        checksumAsset: GitHubAsset,
+    ) {
+        val checksumConnection = openConnectionFollowingRedirects(
+            urlString = checksumAsset.downloadUrl,
+            accept = "text/plain",
+        )
+        val checksumText = try {
+            val code = checksumConnection.responseCode
+            if (code !in 200..299) {
+                throw ChecksumMismatchException("Unable to fetch SHA256SUMS.txt (HTTP $code)")
+            }
+            checksumConnection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            checksumConnection.disconnect()
+        }
+
+        val expectedHash = parseSha256ForFile(
+            checksumText = checksumText,
+            fileName = assetName,
+        ) ?: return
+
+        val actualHash = computeSha256(apkFile)
+        if (
+            !actualHash.equals(
+                expectedHash,
+                ignoreCase = true,
+            )
+        ) {
+            apkFile.delete()
+            throw ChecksumMismatchException(
+                "SHA-256 mismatch for $assetName: expected $expectedHash, got $actualHash",
+            )
+        }
+    }
+
+    internal fun parseSha256ForFile(
+        checksumText: String,
+        fileName: String,
+    ): String? {
+        val targetBaseName = fileName.substringAfterLast('/')
+        checksumText.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) return@forEach
+
+            val parts = line.split(
+                Regex("\\s+"),
+                limit = 2,
+            )
+            if (parts.size < 2) return@forEach
+
+            val hash = parts[0].trim()
+            val entryName = parts[1].trim().removePrefix("*").substringAfterLast('/')
+            if (
+                hash.length == 64 &&
+                entryName.equals(
+                    targetBaseName,
+                    ignoreCase = true,
+                )
+            ) {
+                return hash.lowercase()
+            }
+        }
+        return null
+    }
+
+    internal fun computeSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                digest.update(
+                    buffer,
+                    0,
+                    read,
+                )
+            }
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
     }
 
     fun getCurrentVersionName(context: Context): String = runCatching {

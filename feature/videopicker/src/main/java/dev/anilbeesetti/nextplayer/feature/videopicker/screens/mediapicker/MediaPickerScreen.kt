@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +59,7 @@ import dev.anilbeesetti.nextplayer.core.ui.base.DataState
 import dev.anilbeesetti.nextplayer.core.ui.components.BindTopLevelBottomBarVisible
 import dev.anilbeesetti.nextplayer.core.ui.components.BindTopLevelFab
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalNavigationBottomPadding
+import dev.anilbeesetti.nextplayer.core.ui.components.LocalUpdateChecker
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.TextIconToggleButton
 import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabKey
@@ -192,6 +195,32 @@ internal fun MediaPickerScreenContent(
                     }
                 },
                 actions = {
+                    val updateChecker = LocalUpdateChecker.current
+                    if (
+                        updateChecker != null &&
+                        state.folderName == null &&
+                        !selectionManager.isInSelectionMode
+                    ) {
+                        IconButton(
+                            onClick = updateChecker.checkForUpdates,
+                            enabled = !updateChecker.isChecking,
+                            modifier = topBarDownModifier.tvFocusRing(isTv = isTv),
+                        ) {
+                            if (updateChecker.isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = NextIcons.Update,
+                                    contentDescription = stringResource(
+                                        id = R.string.check_for_updates,
+                                    ),
+                                )
+                            }
+                        }
+                    }
                     IconButton(
                         onClick = { onAction(MediaPickerAction.OnSearchClick) },
                         modifier = topBarDownModifier.tvFocusRing(isTv = isTv),

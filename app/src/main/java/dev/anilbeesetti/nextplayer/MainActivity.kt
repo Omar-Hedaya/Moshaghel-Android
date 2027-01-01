@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -84,11 +86,14 @@ import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
 import dev.anilbeesetti.nextplayer.core.model.AppFont
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
+import dev.anilbeesetti.nextplayer.core.ui.R as CoreUiR
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalNavigationBottomPadding
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalPlaybackOverlayHiddenSetter
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelBottomBarVisibleSetter
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelFabSetter
+import dev.anilbeesetti.nextplayer.core.ui.components.LocalUpdateChecker
 import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
+import dev.anilbeesetti.nextplayer.core.ui.components.UpdateCheckController
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.PlaybackOverlay
@@ -111,6 +116,7 @@ import dev.anilbeesetti.nextplayer.settings.updater.AvailableUpdate
 import dev.anilbeesetti.nextplayer.settings.updater.GitHubAppUpdater
 import dev.anilbeesetti.nextplayer.settings.updater.UpdateAvailableDialog
 import dev.anilbeesetti.nextplayer.settings.updater.UpdateCheckResult
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -203,8 +209,53 @@ class MainActivity : AppCompatActivity() {
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     val navState = rememberTopLevelNavState()
+                    val context = LocalContext.current
+                    val scope = rememberCoroutineScope()
+                    var isCheckingForUpdates by remember {
+                        mutableStateOf(value = false)
+                    }
                     var availableUpdate by remember {
                         mutableStateOf<AvailableUpdate?>(value = null)
+                    }
+
+                    fun triggerManualUpdateCheck() {
+                        if (isCheckingForUpdates) return
+                        isCheckingForUpdates = true
+                        scope.launch {
+                            val currentVersion = GitHubAppUpdater.getCurrentVersionName(context)
+                            when (val result = GitHubAppUpdater.checkForUpdate(currentVersion)) {
+                                is UpdateCheckResult.UpdateAvailable -> {
+                                    availableUpdate = result.update
+                                }
+
+                                is UpdateCheckResult.UpToDate -> {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            CoreUiR.string.up_to_date,
+                                            currentVersion,
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+
+                                is UpdateCheckResult.Error -> {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(CoreUiR.string.update_check_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                            isCheckingForUpdates = false
+                        }
+                    }
+
+                    val updateCheckController = remember(isCheckingForUpdates) {
+                        UpdateCheckController(
+                            isChecking = isCheckingForUpdates,
+                            checkForUpdates = ::triggerManualUpdateCheck,
+                        )
                     }
 
                     LaunchedEffect(key1 = Unit) {
@@ -300,6 +351,7 @@ class MainActivity : AppCompatActivity() {
                                 layoutPaddingValues.calculateBottomPadding(),
                             LocalTopLevelBottomBarVisibleSetter provides
                                 { showTopLevelBottomBar = it },
+                            LocalUpdateChecker provides updateCheckController,
                             LocalTopLevelFabSetter provides { key, state ->
                                 if (state == null) {
                                     topLevelFabStates.remove(key = key)
