@@ -4,20 +4,32 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.ProgressStateWithTickInterval
+import dev.anilbeesetti.nextplayer.core.common.ZoomPreferencesStore
 import dev.anilbeesetti.nextplayer.core.model.ControlButtonsPosition
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
+import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.feature.player.extensions.nameRes
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.state.ChaptersState
@@ -133,9 +145,19 @@ fun PlayerControls(
                         "[${seekGestureState.seekToPositionFormated}]",
             )
 
-            videoZoomAndContentScaleState.isZooming -> InfoView(
-                info = "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%",
-            )
+            videoZoomAndContentScaleState.isZooming -> Surface(
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.65f),
+            ) {
+                Text(
+                    text = "\u200E${(videoZoomAndContentScaleState.zoom * 100).toInt()}%\u200E",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
 
             videoZoomAndContentScaleState.showContentScaleIndicator -> InfoView(
                 info = stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes()),
@@ -145,6 +167,31 @@ fun PlayerControls(
                 player = player,
                 modifier = middleControlsModifier,
             )
+        }
+        AnimatedVisibility(
+            visible = videoZoomAndContentScaleState.zoom > ZoomPreferencesStore.RESET_VISIBILITY_THRESHOLD &&
+                !controlsVisibilityState.controlsLocked,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (controlsVisibilityState.controlsVisible) 88.dp else 20.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.72f),
+                modifier = Modifier.clickable { videoZoomAndContentScaleState.resetZoom() },
+            ) {
+                Text(
+                    text = stringResource(coreUiR.string.zoom_reset_pill),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

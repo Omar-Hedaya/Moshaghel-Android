@@ -1036,4 +1036,7 @@
     <string name="image_viewer_info">معلومات الصورة</string>
     <string name="image_viewer_dimensions">الأبعاد: %1$d × %2$d</string>
     <string name="image_viewer_size">الحجم: %1$s</string>
+    <string name="zoom_max_limit">أقصى حد للتكبير</string>
+    <string name="zoom_max_limit_desc">مُطبّق على مشغّل الفيديو وعارض الصور معًا</string>
+    <string name="zoom_reset_pill">↺ 100%</string>
 </resources>

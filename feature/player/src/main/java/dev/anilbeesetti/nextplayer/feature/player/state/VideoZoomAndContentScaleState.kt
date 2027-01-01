@@ -17,13 +17,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import dev.anilbeesetti.nextplayer.core.common.ZoomPreferencesStore
 import dev.anilbeesetti.nextplayer.core.model.VideoContentScale
 import dev.anilbeesetti.nextplayer.feature.player.extensions.copy
 import dev.anilbeesetti.nextplayer.feature.player.extensions.next
 import dev.anilbeesetti.nextplayer.feature.player.extensions.videoZoom
 import dev.anilbeesetti.nextplayer.feature.player.service.getVideoZoom
 import dev.anilbeesetti.nextplayer.feature.player.service.setVideoZoom
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -37,6 +37,7 @@ fun rememberVideoZoomAndContentScaleState(
     initialContentScale: VideoContentScale,
     enableZoomGesture: Boolean,
     enablePanGesture: Boolean,
+    maxZoom: Float = ZoomPreferencesStore.DEFAULT_MAX_ZOOM,
     onEvent: (VideoZoomEvent) -> Unit = {},
 ): VideoZoomAndContentScaleState {
     val coroutineScope = rememberCoroutineScope()
@@ -45,12 +46,14 @@ fun rememberVideoZoomAndContentScaleState(
         initialContentScale,
         enableZoomGesture,
         enablePanGesture,
+        maxZoom,
     ) {
         VideoZoomAndContentScaleState(
             player = player,
             initialContentScale = initialContentScale,
             enableZoomGesture = enableZoomGesture,
             enablePanGesture = enablePanGesture,
+            maxZoom = maxZoom,
             onEvent = onEvent,
             coroutineScope = coroutineScope,
         )
@@ -65,12 +68,12 @@ class VideoZoomAndContentScaleState(
     initialContentScale: VideoContentScale,
     private val enableZoomGesture: Boolean = true,
     private val enablePanGesture: Boolean = true,
+    private val maxZoom: Float = ZoomPreferencesStore.DEFAULT_MAX_ZOOM,
     private val onEvent: (VideoZoomEvent) -> Unit,
     private val coroutineScope: CoroutineScope,
 ) {
     companion object Companion {
-        private const val MIN_ZOOM = 0.25f
-        private const val MAX_ZOOM = 4f
+        private const val MIN_ZOOM = ZoomPreferencesStore.MIN_ZOOM
         private const val CONTENT_SCALE_INDICATOR_DURATION_MS = 1000L
     }
 
@@ -102,6 +105,14 @@ class VideoZoomAndContentScaleState(
         showContentScaleIndicator()
     }
 
+    fun resetZoom() {
+        zoomRevision++
+        zoom = 1f
+        offset = Offset.Zero
+        isZooming = false
+        updateVideoScaleMetadataAndSendEvent(zoom = 1f)
+    }
+
     private fun showContentScaleIndicator() {
         showContentScaleJob?.cancel()
         showContentScaleIndicator = true
@@ -124,25 +135,22 @@ class VideoZoomAndContentScaleState(
         zoomRevision++
         zoom = (zoom * zoomChange).coerceIn(
             minimumValue = MIN_ZOOM,
-            maximumValue = MAX_ZOOM,
+            maximumValue = maxZoom,
         )
 
-        val extraWidth = (zoom - 1) * constraints.maxWidth
-        val extraHeight = (zoom - 1) * constraints.maxHeight
-
-        val maxX = abs(x = extraWidth / 2)
-        val maxY = abs(x = extraHeight / 2)
-
-        if (enablePanGesture) {
+        if (zoom <= 1.0f) {
+            offset = Offset.Zero
+        } else if (enablePanGesture || zoomChange == 1f) {
+            val (clampedX, clampedY) = ZoomPreferencesStore.clampPanOffset(
+                offsetX = offset.x + zoom * panChange.x,
+                offsetY = offset.y + zoom * panChange.y,
+                scale = zoom,
+                containerWidth = constraints.maxWidth.toFloat(),
+                containerHeight = constraints.maxHeight.toFloat(),
+            )
             offset = Offset(
-                x = (offset.x + zoom * panChange.x).coerceIn(
-                    minimumValue = -maxX,
-                    maximumValue = maxX,
-                ),
-                y = (offset.y + zoom * panChange.y).coerceIn(
-                    minimumValue = -maxY,
-                    maximumValue = maxY,
-                ),
+                x = clampedX,
+                y = clampedY,
             )
         }
     }

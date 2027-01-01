@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import dev.anilbeesetti.nextplayer.core.common.ZoomPreferencesStore
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.model.playbackDynamicRangeLabel
@@ -149,11 +150,13 @@ internal fun MediaPlayerContent(
     } else {
         null
     }
+    val maxZoom = remember { ZoomPreferencesStore.loadMaxZoom(context) }
     val videoZoomAndContentScaleState = rememberVideoZoomAndContentScaleState(
         player = player,
         initialContentScale = api?.videoContentScale ?: playerPreferences.playerVideoZoom,
         enableZoomGesture = playerPreferences.useZoomControls,
         enablePanGesture = playerPreferences.enablePanGesture,
+        maxZoom = maxZoom,
         onEvent = { onAction(PlayerAction.OnVideoZoomEvent(event = it)) },
     )
     val brightnessState = if (!isPreview) rememberBrightnessState() else null

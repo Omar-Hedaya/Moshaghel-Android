@@ -71,6 +71,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import dev.anilbeesetti.nextplayer.core.common.ZoomPreferencesStore
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
@@ -425,9 +426,11 @@ private fun ZoomableImagePage(
     onZoomChanged: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val maxZoom = remember { ZoomPreferencesStore.loadMaxZoom(context) }
     var scale by remember(uri) { mutableFloatStateOf(1f) }
     var offset by remember(uri) { mutableStateOf(Offset.Zero) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var showZoomBadge by remember(uri) { mutableStateOf(false) }
     val isGif = remember(uri) {
         val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
         mime.equals("image/gif", ignoreCase = true) ||
@@ -435,7 +438,14 @@ private fun ZoomableImagePage(
     }
 
     LaunchedEffect(scale) {
-        onZoomChanged(scale > 1.05f)
+        onZoomChanged(scale > ZoomPreferencesStore.RESET_VISIBILITY_THRESHOLD)
+        if (scale > 1.01f) {
+            showZoomBadge = true
+            delay(900L)
+            showZoomBadge = false
+        } else {
+            showZoomBadge = false
+        }
     }
 
     Box(
@@ -451,30 +461,27 @@ private fun ZoomableImagePage(
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap = {
-                        if (scale > 1.1f) {
+                        if (scale > ZoomPreferencesStore.RESET_VISIBILITY_THRESHOLD) {
                             scale = 1f
                             offset = Offset.Zero
                         } else {
-                            scale = 2.5f
+                            scale = 2.5f.coerceAtMost(maxZoom)
                         }
                     },
                 )
             }
-            .pointerInput(uri, containerSize) {
+            .pointerInput(uri, containerSize, maxZoom) {
                 detectTransformGestures { _, pan, zoom, _ ->
-                    val nextScale = (scale * zoom).coerceIn(1f, 5f)
-                    val maxX = ((nextScale - 1f) * containerSize.width) / 2f
-                    val maxY = ((nextScale - 1f) * containerSize.height) / 2f
-                    val nextOffset = if (nextScale <= 1.01f) {
-                        Offset.Zero
-                    } else {
-                        Offset(
-                            x = (offset.x + pan.x).coerceIn(-maxX, maxX),
-                            y = (offset.y + pan.y).coerceIn(-maxY, maxY),
-                        )
-                    }
+                    val nextScale = (scale * zoom).coerceIn(1f, maxZoom)
+                    val (clampedX, clampedY) = ZoomPreferencesStore.clampPanOffset(
+                        offsetX = offset.x + pan.x,
+                        offsetY = offset.y + pan.y,
+                        scale = nextScale,
+                        containerWidth = containerSize.width.toFloat(),
+                        containerHeight = containerSize.height.toFloat(),
+                    )
                     scale = nextScale
-                    offset = nextOffset
+                    offset = Offset(x = clampedX, y = clampedY)
                 }
             },
         contentAlignment = Alignment.Center,
@@ -503,6 +510,55 @@ private fun ZoomableImagePage(
                 contentScale = ContentScale.Fit,
                 modifier = imageModifier,
             )
+        }
+
+        AnimatedVisibility(
+            visible = showZoomBadge,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.65f),
+            ) {
+                Text(
+                    text = "\u200E${(scale * 100).toInt()}%\u200E",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = scale > ZoomPreferencesStore.RESET_VISIBILITY_THRESHOLD,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.72f),
+                modifier = Modifier.clickable {
+                    scale = 1f
+                    offset = Offset.Zero
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.zoom_reset_pill),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

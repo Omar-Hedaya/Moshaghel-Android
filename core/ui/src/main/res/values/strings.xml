@@ -1015,4 +1015,7 @@
     <string name="image_viewer_info">Image info</string>
     <string name="image_viewer_dimensions">Dimensions: %1$d × %2$d</string>
     <string name="image_viewer_size">Size: %1$s</string>
+    <string name="zoom_max_limit">Max zoom limit</string>
+    <string name="zoom_max_limit_desc">Shared by both the Video Player and Image Viewer</string>
+    <string name="zoom_reset_pill">↺ 100%</string>
 </resources>
