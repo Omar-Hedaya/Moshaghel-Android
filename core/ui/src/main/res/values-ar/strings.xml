@@ -793,4 +793,25 @@
     <string name="filter_30m">30د+</string>
     <string name="share_timestamp">مشاركة التوقيت</string>
     <string name="timestamp_copied">تم نسخ التوقيت: %1$s</string>
+    <string name="auto_subtitles_offline">ترجمة تلقائية (بدون إنترنت)</string>
+    <string name="auto_subtitle_track_label">تلقائي (بدون إنترنت)</string>
+    <string name="auto_subtitle_model_profile">نموذج التعرف على الكلام</string>
+    <string name="auto_subtitle_model_fast">سريع / صغير (%1$s)</string>
+    <string name="auto_subtitle_model_accurate">أكثر دقة (%1$s)</string>
+    <string name="auto_subtitle_download_model">تحميل النموذج (%1$s)</string>
+    <string name="auto_subtitle_downloading">جارٍ تحميل النموذج… %1$d%%</string>
+    <string name="auto_subtitle_verifying">جارٍ التحقق من بصمة SHA-256…</string>
+    <string name="auto_subtitle_model_ready">تم التحقق من النموذج وهو جاهز</string>
+    <string name="auto_subtitle_model_failed">فشل تحميل النموذج أو التحقق منه</string>
+    <string name="auto_subtitle_engine_missing">محرك التعرف الصوتي المحلي (whisper.cpp / sherpa-onnx) غير مدمج في هذه النسخة الخفيفة. استخراج الصوت والتحقق من النموذج وتخزين ملفات SRT جاهزة بمجرد تضمين المحرك.</string>
+    <string name="auto_subtitle_range">نطاق التفريغ الصوتي</string>
+    <string name="auto_subtitle_range_ab">نطاق A-B (%1$s – %2$s)</string>
+    <string name="auto_subtitle_range_full">الفيديو بالكامل</string>
+    <string name="auto_subtitle_extracting">جارٍ استخراج صوت أحادي 16 كيلوهرتز…</string>
+    <string name="auto_subtitle_transcribing">جارٍ تحويل الكلام إلى ترجمة محليًا…</string>
+    <string name="auto_subtitle_generate">توليد</string>
+    <string name="auto_subtitle_use_cached">استخدام المحفوظ</string>
+    <string name="auto_subtitle_regenerate">إعادة التوليد</string>
+    <string name="auto_subtitle_attached">تم إرفاق الترجمة التلقائية</string>
+    <string name="auto_subtitle_no_media">لا يوجد فيديو نشط</string>
 </resources>

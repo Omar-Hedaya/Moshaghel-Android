@@ -772,4 +772,25 @@
     <string name="filter_30m">30m+</string>
     <string name="share_timestamp">Share time</string>
     <string name="timestamp_copied">Timestamp copied: %1$s</string>
+    <string name="auto_subtitles_offline">Auto Subtitles (Offline)</string>
+    <string name="auto_subtitle_track_label">Auto (Offline)</string>
+    <string name="auto_subtitle_model_profile">Speech model profile</string>
+    <string name="auto_subtitle_model_fast">Fast / Small (%1$s)</string>
+    <string name="auto_subtitle_model_accurate">More accurate (%1$s)</string>
+    <string name="auto_subtitle_download_model">Download model (%1$s)</string>
+    <string name="auto_subtitle_downloading">Downloading model… %1$d%%</string>
+    <string name="auto_subtitle_verifying">Verifying SHA-256 checksum…</string>
+    <string name="auto_subtitle_model_ready">Model verified and ready</string>
+    <string name="auto_subtitle_model_failed">Model download or verification failed</string>
+    <string name="auto_subtitle_engine_missing">On-device speech engine (whisper.cpp / sherpa-onnx) is not bundled in this lightweight build. Audio extraction, model verification, and SRT caching are ready once the native engine is installed.</string>
+    <string name="auto_subtitle_range">Transcription range</string>
+    <string name="auto_subtitle_range_ab">A-B loop (%1$s – %2$s)</string>
+    <string name="auto_subtitle_range_full">Full video</string>
+    <string name="auto_subtitle_extracting">Extracting 16 kHz mono audio…</string>
+    <string name="auto_subtitle_transcribing">Transcribing speech on device…</string>
+    <string name="auto_subtitle_generate">Generate</string>
+    <string name="auto_subtitle_use_cached">Use cached</string>
+    <string name="auto_subtitle_regenerate">Regenerate</string>
+    <string name="auto_subtitle_attached">Auto subtitles attached</string>
+    <string name="auto_subtitle_no_media">No active media found</string>
 </resources>

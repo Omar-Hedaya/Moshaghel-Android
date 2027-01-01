@@ -141,6 +141,7 @@ fun BoxScope.MoreOptionsView(
                     MoreOptionsButtons(
                         modifier = Modifier.focusRequester(buttonsFocusRequester).focusGroup(),
                         inlineActionCount = inlineActionCount,
+                        player = player,
                         onOptionClick = onOptionClick,
                         onShare = onShare,
                         onRename = onRename,
@@ -161,6 +162,7 @@ fun BoxScope.MoreOptionsView(
 private fun MoreOptionsButtons(
     modifier: Modifier,
     inlineActionCount: Int,
+    player: Player,
     onOptionClick: (OverlayView) -> Unit,
     onShare: (() -> Unit)?,
     onRename: (() -> Unit)?,
@@ -172,6 +174,9 @@ private fun MoreOptionsButtons(
     onDolbyVisionConversionChange: (Boolean) -> Unit,
 ) {
     val trackOptions = PlayerTopAction.entries.drop(inlineActionCount)
+    val playerTools = LocalPlayerTools.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val minColumnWidth = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val columnGap = 8.dp
     BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -218,10 +223,7 @@ private fun MoreOptionsButtons(
                     onClick = onInfo,
                 )
             }
-            val playerTools = LocalPlayerTools.current
             if (playerTools != null) {
-                val context = LocalContext.current
-                val scope = rememberCoroutineScope()
                 item(key = R.string.sleep_timer) {
                     MoreOptionButton(
                         label = stringResource(R.string.sleep_timer),

@@ -599,6 +599,14 @@ internal fun MediaPlayerContent(
             )
         }
 
+        ActiveToolDialog.AUTO_SUBTITLES -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.OfflineAutoSubtitleDialog(
+                player = player,
+                mediaTools = playerTools,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
         null -> Unit
     }
     }

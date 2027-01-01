@@ -81,6 +81,7 @@ enum class ActiveToolDialog {
     AUDIO_SWITCHER,
     SKIP_OFFSETS,
     WATCH_STATS,
+    AUTO_SUBTITLES,
 }
 
 @Stable

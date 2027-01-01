@@ -113,6 +113,17 @@ fun BoxScope.SubtitleSelectorView(
                 },
             ) { Text(text = stringResource(R.string.open_subtitle)) }
             LocalPlayerTools.current?.let { tools ->
+                Spacer(modifier = Modifier.size(8.dp))
+                FilledTonalButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        tools.activeDialog = dev.anilbeesetti.nextplayer.feature.player
+                            .moshaghel.ActiveToolDialog.AUTO_SUBTITLES
+                        onDismiss()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.auto_subtitles_offline))
+                }
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val matchedSubtitles = remember(
                     tools.currentMediaUri,
