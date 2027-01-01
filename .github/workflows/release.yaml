@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build arm64-v8a APK & Publish Release
+    name: Build signed arm64-v8a APK & Publish Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,13 +33,13 @@ jobs:
           validate-wrappers: true
           gradle-home-cache-cleanup: true
 
-      - name: Prepare signing configuration
+      - name: Decode release keystore
         id: signing
         env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
@@ -47,15 +47,15 @@ jobs:
             echo "keystore_path=${RUNNER_TEMP}/release.jks" >> "$GITHUB_OUTPUT"
           else
             echo "has_release_key=false" >> "$GITHUB_OUTPUT"
-            echo "No release keystore secrets found; falling back to release-with-debug-signing."
+            echo "::warning::ANDROID_KEYSTORE_* secrets not configured; falling back to release-with-debug-signing."
           fi
 
-      - name: Build signed release APK
+      - name: Build signed arm64-v8a release APK
         if: steps.signing.outputs.has_release_key == 'true'
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease \
             -Pandroid.injected.signing.store.file="${{ steps.signing.outputs.keystore_path }}" \
@@ -67,7 +67,11 @@ jobs:
         if: steps.signing.outputs.has_release_key != 'true'
         run: ./gradlew :app:assembleRelease-with-debug-signing
 
-      - name: Collect APKs
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks"
+
+      - name: Collect APKs and generate SHA256SUMS.txt
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           mkdir -p release-assets
@@ -79,10 +83,15 @@ jobs:
             SUFFIX="release-with-debug-signing"
           fi
           cp "${APK_DIR}/app-arm64-v8a-${SUFFIX}.apk" "release-assets/moshaghel-${TAG_NAME}-arm64-v8a.apk"
-          if [ -f "${APK_DIR}/app-universal-${SUFFIX}.apk" ]; then
-            cp "${APK_DIR}/app-universal-${SUFFIX}.apk" "release-assets/moshaghel-${TAG_NAME}-universal.apk"
-          fi
+          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-assets/
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Upload release assets artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: moshaghel-${{ github.ref_name }}-release
+          path: release-assets/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -90,7 +99,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          files: release-assets/*.apk
+          files: |
+            release-assets/*.apk
+            release-assets/SHA256SUMS.txt
           tag_name: ${{ github.ref_name }}
           name: Moshaghel ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-nightly') || contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') }}

@@ -641,7 +641,6 @@
     <string name="update_release_notes_empty">لا توجد ملاحظات للإصدار.</string>
     <string name="download_and_install">تحميل وتثبيت</string>
     <string name="install">تثبيت</string>
-    <string name="retry">إعادة المحاولة</string>
     <string name="later">لاحقًا</string>
     <string name="downloading_update">جارٍ تحميل التحديث… %1$d%%</string>
     <string name="downloading_update_indeterminate">جارٍ تحميل التحديث…</string>

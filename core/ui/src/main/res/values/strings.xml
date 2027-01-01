@@ -667,7 +667,6 @@
     <string name="update_release_notes_empty">No release notes provided.</string>
     <string name="download_and_install">Download &amp; Install</string>
     <string name="install">Install</string>
-    <string name="retry">Retry</string>
     <string name="later">Later</string>
     <string name="downloading_update">Downloading update… %1$d%%</string>
     <string name="downloading_update_indeterminate">Downloading update…</string>
