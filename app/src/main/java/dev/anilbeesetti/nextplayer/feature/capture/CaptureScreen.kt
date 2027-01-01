@@ -44,7 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +62,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
@@ -104,6 +109,18 @@ fun CaptureScreen(
     }
     var legacyCount by remember {
         mutableIntStateOf(MoshaghelStorageManager.listLegacyCaptureFiles(context).size)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isIgnoringBattery = checkIgnoringBatteryOptimizations(context)
+                legacyCount = MoshaghelStorageManager.listLegacyCaptureFiles(context).size
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(Unit) {
@@ -210,11 +227,38 @@ fun CaptureScreen(
         )
     }
 
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        val needsMic = settings.audioSource == CaptureAudioSource.MIC ||
+            settings.audioSource == CaptureAudioSource.BOTH
+        if (needsMic &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            val pm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+                as MediaProjectionManager
+            pendingScreenshot = false
+            projectionLauncher.launch(pm.createScreenCaptureIntent())
+        }
+    }
+
     fun triggerStartRecording() {
         val launchProjection = {
             val needsMic = settings.audioSource == CaptureAudioSource.MIC ||
                 settings.audioSource == CaptureAudioSource.BOTH
-            if (needsMic &&
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (needsMic &&
                 ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.RECORD_AUDIO,
@@ -392,11 +436,17 @@ fun CaptureScreen(
                         if (!isIgnoringBattery &&
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                         ) {
-                            val intent = Intent(
+                            val direct = Intent(
                                 Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                                 Uri.parse("package:${context.packageName}"),
                             )
-                            runCatching { batteryLauncher.launch(intent) }
+                            val launched = runCatching { batteryLauncher.launch(direct) }
+                            if (launched.isFailure) {
+                                val fallback = Intent(
+                                    Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                )
+                                runCatching { batteryLauncher.launch(fallback) }
+                            }
                         }
                     },
                     label = {
@@ -505,7 +555,7 @@ fun CaptureScreen(
                             FilterChip(
                                 selected = settings.fps == fps,
                                 onClick = { updateSettings(settings.copy(fps = fps)) },
-                                label = { Text(text = "${fps.value} fps") },
+                                label = { Text(text = "\u200E${fps.value} fps\u200E") },
                             )
                         }
                     }
@@ -579,13 +629,20 @@ fun CaptureScreen(
                         }
                         TextButton(
                             onClick = {
-                                runCatching {
+                                val opened = runCatching {
                                     context.startActivity(
                                         MoshaghelStorageManager.buildOpenFolderIntent(
                                             context = context,
                                             folder = MoshaghelFolder.RECORDINGS,
                                         ),
                                     )
+                                }
+                                if (opened.isFailure) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.storage_no_folder_handler),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 }
                             },
                         ) {

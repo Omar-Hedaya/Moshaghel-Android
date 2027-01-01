@@ -1017,4 +1017,5 @@
     <string name="storage_saved_to">تم الحفظ في: %1$s</string>
     <string name="capture_hide_bubble">إخفاء الفقاعة العائمة</string>
     <string name="capture_collapse_bubble">طي الشريط</string>
+    <string name="storage_no_folder_handler">لا يوجد مدير ملفات متاح لفتح هذا المجلد</string>
 </resources>
