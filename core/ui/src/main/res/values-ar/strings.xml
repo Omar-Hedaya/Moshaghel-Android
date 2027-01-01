@@ -1000,4 +1000,13 @@
     <string name="tool_sha256_checker">فحص SHA-256</string>
     <string name="tool_sha256_match">البصمة متطابقة ✓</string>
     <string name="tool_sha256_mismatch">البصمة غير متطابقة!</string>
+    <string name="app_health_title">مؤشر صحة التطبيق</string>
+    <string name="app_health_version">الإصدار</string>
+    <string name="app_health_abi">المعمارية / البناء</string>
+    <string name="app_health_battery">تحسين البطارية</string>
+    <string name="app_health_battery_ok">غير مقيّد</string>
+    <string name="app_health_battery_warn">مقيّد</string>
+    <string name="app_health_cache">حجم الذاكرة المؤقتة: %1$s</string>
+    <string name="tab_customizer_title">إظهار/إخفاء التبويبات</string>
+    <string name="tab_customizer_desc">اختر التبويبات الاختيارية التي تظهر في الشريط السفلي. تبويب المكتبة الرئيسي يظل ظاهرًا دائمًا.</string>
 </resources>

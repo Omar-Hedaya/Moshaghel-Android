@@ -979,4 +979,13 @@
     <string name="tool_sha256_checker">SHA-256 checker</string>
     <string name="tool_sha256_match">Checksum matches ✓</string>
     <string name="tool_sha256_mismatch">Checksum mismatch!</string>
+    <string name="app_health_title">App Health</string>
+    <string name="app_health_version">Version</string>
+    <string name="app_health_abi">Architecture / Build</string>
+    <string name="app_health_battery">Battery optimization</string>
+    <string name="app_health_battery_ok">Unrestricted</string>
+    <string name="app_health_battery_warn">Restricted</string>
+    <string name="app_health_cache">Cache size: %1$s</string>
+    <string name="tab_customizer_title">Show/Hide Tabs</string>
+    <string name="tab_customizer_desc">Choose which optional tabs appear in the bottom navigation bar. The Home library tab is always visible.</string>
 </resources>

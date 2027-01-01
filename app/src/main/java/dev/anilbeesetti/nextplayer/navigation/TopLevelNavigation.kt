@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -427,6 +428,25 @@ fun NextNavigationBar(
     miniPlayerFocusRequester: FocusRequester? = null,
 ) {
     val isTv = LocalContext.current.isTelevision
+    val context = LocalContext.current
+    val tabVisibility by androidx.compose.runtime.remember(context) {
+        dev.anilbeesetti.nextplayer.core.ui.components.TabVisibilityStore.load(context)
+        dev.anilbeesetti.nextplayer.core.ui.components.TabVisibilityStore.state
+    }.collectAsState()
+    val visibleDestinations = androidx.compose.runtime.remember(
+        state.destinations,
+        tabVisibility,
+    ) {
+        state.destinations.filter { dest ->
+            when (dest) {
+                TopLevelDestination.MEDIA -> true
+                TopLevelDestination.PLAYLISTS -> tabVisibility.showPlaylists
+                TopLevelDestination.NETWORK -> tabVisibility.showNetwork
+                TopLevelDestination.CAPTURE -> tabVisibility.showCapture
+                TopLevelDestination.MORE -> tabVisibility.showMore
+            }
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -453,7 +473,7 @@ fun NextNavigationBar(
         ) {
             if (!showFabOnly) {
                 NavigationView(
-                    destinations = state.destinations,
+                    destinations = visibleDestinations,
                     isSelected = { it.route == state.topLevelRoute },
                     onDestinationClick = { state.switchTo(it.route) },
                 )

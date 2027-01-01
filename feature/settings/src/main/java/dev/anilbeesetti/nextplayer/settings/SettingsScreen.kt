@@ -85,9 +85,20 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
         settingRows.filter { it.setting in advancedSettings }
     }
     var showAdvanced by remember { mutableStateOf(false) }
+    var showTabCustomizer by remember { mutableStateOf(false) }
+    var showCacheCleanup by remember { mutableStateOf(false) }
     val focusState = rememberRestorableFocusState()
     var isCheckingForUpdates by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+
+    if (showTabCustomizer) {
+        TabCustomizerDialog(onDismiss = { showTabCustomizer = false })
+    }
+    if (showCacheCleanup) {
+        dev.anilbeesetti.nextplayer.settings.backup.CacheBreakdownDialog(
+            onDismiss = { showCacheCleanup = false },
+        )
+    }
 
     availableUpdate?.let { update ->
         UpdateAvailableDialog(
@@ -127,6 +138,17 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
+            AppHealthCard(
+                onOpenCacheCleanup = { showCacheCleanup = true },
+            )
+            ClickablePreferenceItem(
+                title = stringResource(id = R.string.tab_customizer_title),
+                description = stringResource(id = R.string.tab_customizer_desc),
+                icon = NextIcons.Settings,
+                onClick = { showTabCustomizer = true },
+                isFirstItem = true,
+                isLastItem = false,
+            )
             primaryRows.forEachIndexed { index, row ->
                 key(row) {
                     ClickablePreferenceItem(
@@ -138,7 +160,7 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                         description = stringResource(id = row.descriptionResId),
                         icon = row.icon,
                         onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
-                        isFirstItem = index == 0,
+                        isFirstItem = false,
                         isLastItem = false,
                     )
                 }
