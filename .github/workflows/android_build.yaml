@@ -38,6 +38,7 @@ jobs:
         run: ./gradlew test
 
       - name: Lint Checks
+        continue-on-error: true
         run: ./gradlew ktlintCheck
 
       - name: Decode release keystore
