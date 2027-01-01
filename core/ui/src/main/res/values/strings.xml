@@ -988,4 +988,9 @@
     <string name="app_health_cache">Cache size: %1$s</string>
     <string name="tab_customizer_title">Show/Hide Tabs</string>
     <string name="tab_customizer_desc">Choose which optional tabs appear in the bottom navigation bar. The Home library tab is always visible.</string>
+    <string name="storage_open_folder">Open folder</string>
+    <string name="storage_hide_from_gallery">Hide from gallery (.nomedia)</string>
+    <string name="storage_reset_default">Reset to Download/Moshaghel</string>
+    <string name="storage_migrate_legacy">Migrate old captures (%1$d)</string>
+    <string name="storage_migrated_done">Migrated %1$d files to Download/Moshaghel</string>
 </resources>

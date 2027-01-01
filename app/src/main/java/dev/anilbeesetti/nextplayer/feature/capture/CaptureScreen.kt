@@ -60,6 +60,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import kotlinx.coroutines.delay
@@ -93,10 +95,20 @@ fun CaptureScreen(
     var renameInput by remember { mutableStateOf("") }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var pendingScreenshot by remember { mutableStateOf(false) }
+    var hideFromGallery by remember {
+        mutableStateOf(
+            MoshaghelStorageManager.isNoMediaEnabled(context, MoshaghelFolder.RECORDINGS) &&
+                MoshaghelStorageManager.isNoMediaEnabled(context, MoshaghelFolder.SCREENSHOTS),
+        )
+    }
+    var legacyCount by remember {
+        mutableIntStateOf(MoshaghelStorageManager.listLegacyCaptureFiles(context).size)
+    }
 
     LaunchedEffect(Unit) {
         CaptureDirectoryManager.cleanupStaleTempFiles(context)
         isIgnoringBattery = checkIgnoringBatteryOptimizations(context)
+        legacyCount = MoshaghelStorageManager.listLegacyCaptureFiles(context).size
     }
 
     LaunchedEffect(
@@ -176,13 +188,10 @@ fun CaptureScreen(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
+            MoshaghelStorageManager.setCustomRootTreeUri(
+                context = context,
+                uri = uri,
+            )
             val updated = settings.copy(customTreeUri = uri.toString())
             settings = updated
             CaptureSettingsStore.save(
@@ -538,7 +547,10 @@ fun CaptureScreen(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         FilledTonalButton(
                             onClick = { folderPickerLauncher.launch(null) },
                         ) {
@@ -549,17 +561,84 @@ fun CaptureScreen(
                             Spacer(modifier = Modifier.padding(4.dp))
                             Text(text = stringResource(R.string.capture_choose_folder))
                         }
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        MoshaghelStorageManager.buildOpenFolderIntent(
+                                            context = context,
+                                            folder = MoshaghelFolder.RECORDINGS,
+                                        ),
+                                    )
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.storage_open_folder))
+                        }
                         if (settings.customTreeUri != null) {
                             TextButton(
                                 onClick = {
+                                    MoshaghelStorageManager.resetToDefaultRoot(context)
                                     updateSettings(settings.copy(customTreeUri = null))
                                     defaultDirPath = CaptureDirectoryManager
                                         .ensureDefaultDirectory(context)
                                         .absolutePath
                                 },
                             ) {
-                                Text(text = stringResource(R.string.watch_stats_reset))
+                                Text(text = stringResource(R.string.storage_reset_default))
                             }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = hideFromGallery,
+                            onClick = {
+                                val next = !hideFromGallery
+                                hideFromGallery = next
+                                MoshaghelStorageManager.setNoMediaEnabled(
+                                    context = context,
+                                    folder = MoshaghelFolder.RECORDINGS,
+                                    enabled = next,
+                                )
+                                MoshaghelStorageManager.setNoMediaEnabled(
+                                    context = context,
+                                    folder = MoshaghelFolder.SCREENSHOTS,
+                                    enabled = next,
+                                )
+                            },
+                            label = {
+                                Text(text = stringResource(R.string.storage_hide_from_gallery))
+                            },
+                        )
+                        if (legacyCount > 0) {
+                            AssistChip(
+                                onClick = {
+                                    val moved = MoshaghelStorageManager.migrateLegacyCaptures(
+                                        context,
+                                    )
+                                    legacyCount = MoshaghelStorageManager
+                                        .listLegacyCaptureFiles(context)
+                                        .size
+                                    capturedItems = CaptureDirectoryManager
+                                        .listCapturedItems(context)
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(R.string.storage_migrated_done, moved),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.storage_migrate_legacy,
+                                            legacyCount,
+                                        ),
+                                    )
+                                },
+                            )
                         }
                     }
                 }

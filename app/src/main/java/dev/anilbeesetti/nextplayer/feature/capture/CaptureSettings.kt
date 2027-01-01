@@ -6,6 +6,8 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import androidx.core.content.FileProvider
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -223,47 +225,22 @@ object CaptureDirectoryManager {
         return alignTo16(rawW) to alignTo16(rawH)
     }
 
-    fun ensureDefaultDirectory(context: Context): File {
-        val publicMovies = Environment.getExternalStoragePublicDirectory(
-            Environment.DIRECTORY_MOVIES,
-        )
-        val primary = File(
-            publicMovies,
-            DEFAULT_SUBDIR,
-        )
-        if (primary.exists() || primary.mkdirs()) {
-            return primary
-        }
-        val fallback = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
-            "Moshaghel_Captures",
-        )
-        fallback.mkdirs()
-        return fallback
-    }
+    fun ensureDefaultDirectory(context: Context): File =
+        MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.RECORDINGS)
 
-    fun tempDir(context: Context): File = File(
-        context.cacheDir,
-        "capture_tmp",
-    ).apply { mkdirs() }
+    fun screenshotsDirectory(context: Context): File =
+        MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.SCREENSHOTS)
+
+    fun tempDir(context: Context): File =
+        MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.TEMP)
 
     fun cleanupStaleTempFiles(
         context: Context,
         maxAgeMs: Long = 10L * 60L * 1000L,
-    ): Int {
-        val dir = tempDir(context)
-        val cutoff = System.currentTimeMillis() - maxAgeMs
-        var removed = 0
-        dir.listFiles()?.forEach { file ->
-            if (file.isFile &&
-                file.name.endsWith(".tmp") &&
-                file.lastModified() < cutoff
-            ) {
-                if (file.delete()) removed++
-            }
-        }
-        return removed
-    }
+    ): Int = MoshaghelStorageManager.cleanupStaleTempAndPending(
+        context = context,
+        maxAgeMs = maxAgeMs,
+    )
 
     fun commitTempFileAtomically(
         context: Context,
@@ -271,16 +248,22 @@ object CaptureDirectoryManager {
         finalFile: File,
         mimeType: String,
     ): File {
-        finalFile.parentFile?.mkdirs()
-        val committed = if (tempFile.renameTo(finalFile)) {
-            finalFile
+        val targetFolder = if (mimeType.startsWith("image/")) {
+            MoshaghelFolder.SCREENSHOTS
+        } else {
+            MoshaghelFolder.RECORDINGS
+        }
+        val targetDir = MoshaghelStorageManager.ensureFolder(context, targetFolder)
+        val safeFinal = MoshaghelStorageManager.resolveUniqueFile(targetDir, finalFile.name)
+        val committed = if (tempFile.renameTo(safeFinal)) {
+            safeFinal
         } else {
             tempFile.copyTo(
-                target = finalFile,
-                overwrite = true,
+                target = safeFinal,
+                overwrite = false,
             )
             tempFile.delete()
-            finalFile
+            safeFinal
         }
         runCatching {
             MediaScannerConnection.scanFile(
@@ -309,16 +292,20 @@ object CaptureDirectoryManager {
     }
 
     fun listCapturedItems(context: Context): List<CapturedMediaItem> {
-        val dir = ensureDefaultDirectory(context)
-        val files = dir.listFiles() ?: return emptyList()
-        return files.filter { file ->
-            file.isFile &&
-                !file.name.endsWith(".tmp") &&
-                file.extension.lowercase() in setOf(
-                    "mp4",
-                    "png",
-                    "jpg",
-                )
+        val dirs = listOf(
+            ensureDefaultDirectory(context),
+            screenshotsDirectory(context),
+        ).distinctBy { it.absolutePath }
+        return dirs.flatMap { dir ->
+            dir.listFiles()?.filter { file ->
+                file.isFile &&
+                    !file.name.endsWith(".tmp") &&
+                    file.extension.lowercase() in setOf(
+                        "mp4",
+                        "png",
+                        "jpg",
+                    )
+            }.orEmpty()
         }.map { file ->
             CapturedMediaItem(
                 file = file,

@@ -1009,4 +1009,9 @@
     <string name="app_health_cache">حجم الذاكرة المؤقتة: %1$s</string>
     <string name="tab_customizer_title">إظهار/إخفاء التبويبات</string>
     <string name="tab_customizer_desc">اختر التبويبات الاختيارية التي تظهر في الشريط السفلي. تبويب المكتبة الرئيسي يظل ظاهرًا دائمًا.</string>
+    <string name="storage_open_folder">فتح المجلد</string>
+    <string name="storage_hide_from_gallery">إخفاء من المعرض (.nomedia)</string>
+    <string name="storage_reset_default">إعادة تعيين إلى Download/Moshaghel</string>
+    <string name="storage_migrate_legacy">نقل اللقطات القديمة (%1$d)</string>
+    <string name="storage_migrated_done">تم نقل %1$d ملف إلى Download/Moshaghel</string>
 </resources>

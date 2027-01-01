@@ -61,3 +61,6 @@
 -keep class dev.anilbeesetti.nextplayer.feature.capture.CaptureBubbleService { *; }
 -keep class * extends android.media.projection.MediaProjection$Callback { *; }
 
+# Centralized storage manager models and SAF/MediaStore helpers.
+-keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager { *; }
+-keep enum dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder { *; }

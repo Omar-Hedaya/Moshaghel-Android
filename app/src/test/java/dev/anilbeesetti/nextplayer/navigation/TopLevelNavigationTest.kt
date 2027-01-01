@@ -18,6 +18,7 @@ class TopLevelNavigationTest {
                 TopLevelDestination.MEDIA,
                 TopLevelDestination.PLAYLISTS,
                 TopLevelDestination.NETWORK,
+                TopLevelDestination.CAPTURE,
                 TopLevelDestination.MORE,
             ),
             TopLevelDestination.entries,
