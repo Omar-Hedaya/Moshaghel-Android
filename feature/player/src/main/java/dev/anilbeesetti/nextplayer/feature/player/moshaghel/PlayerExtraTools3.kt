@@ -225,11 +225,11 @@ object CrossFileJumpHelper {
     fun normalizeStem(fileName: String): String = fileName
         .substringBeforeLast('.')
         .replace(
-            TAG_NOISE_REGEX,
+            Regex("""[._\-\[\]()]+"""),
             " ",
         )
         .replace(
-            Regex("""[._\-\[\]()]+"""),
+            TAG_NOISE_REGEX,
             " ",
         )
         .replace(

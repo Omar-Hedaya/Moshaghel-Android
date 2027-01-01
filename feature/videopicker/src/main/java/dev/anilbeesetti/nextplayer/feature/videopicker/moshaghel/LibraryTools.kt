@@ -140,15 +140,15 @@ internal fun cleanDisplayTitle(rawNameWithExt: String): String {
             " ",
         )
         .replace(
-            DOWNLOAD_TAG_REGEX,
-            " ",
-        )
-        .replace(
             TRAILING_HASH_REGEX,
             "",
         )
         .replace(
             Regex("""[._]+"""),
+            " ",
+        )
+        .replace(
+            DOWNLOAD_TAG_REGEX,
             " ",
         )
         .replace(
