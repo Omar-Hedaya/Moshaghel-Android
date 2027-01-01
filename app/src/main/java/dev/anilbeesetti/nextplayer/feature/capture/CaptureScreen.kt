@@ -78,6 +78,7 @@ fun CaptureScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sessionState by ScreenCaptureService.sessionState.collectAsState()
+    val isBubbleRunning by CaptureBubbleService.isRunning.collectAsState()
 
     var settings by remember { mutableStateOf(CaptureSettingsStore.load(context)) }
     var capturedItems by remember {
@@ -352,7 +353,14 @@ fun CaptureScreen(
                         FilledTonalButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                if (Settings.canDrawOverlays(context)) {
+                                if (isBubbleRunning) {
+                                    context.stopService(
+                                        Intent(
+                                            context,
+                                            CaptureBubbleService::class.java,
+                                        ),
+                                    )
+                                } else if (Settings.canDrawOverlays(context)) {
                                     context.startService(
                                         Intent(
                                             context,
@@ -364,7 +372,15 @@ fun CaptureScreen(
                                 }
                             },
                         ) {
-                            Text(text = stringResource(R.string.capture_show_bubble))
+                            Text(
+                                text = stringResource(
+                                    if (isBubbleRunning) {
+                                        R.string.capture_hide_bubble
+                                    } else {
+                                        R.string.capture_show_bubble
+                                    },
+                                ),
+                            )
                         }
                     }
                 }

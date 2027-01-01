@@ -1015,4 +1015,6 @@
     <string name="storage_migrate_legacy">نقل اللقطات القديمة (%1$d)</string>
     <string name="storage_migrated_done">تم نقل %1$d ملف إلى Download/Moshaghel</string>
     <string name="storage_saved_to">تم الحفظ في: %1$s</string>
+    <string name="capture_hide_bubble">إخفاء الفقاعة العائمة</string>
+    <string name="capture_collapse_bubble">طي الشريط</string>
 </resources>

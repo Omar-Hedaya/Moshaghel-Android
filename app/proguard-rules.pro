@@ -57,6 +57,7 @@
 -dontwarn java.rmi.UnmarshalException
 
 # Screen Capture / Recording foreground service and floating bubble overlay callbacks.
+-keep class dev.anilbeesetti.nextplayer.feature.capture.CapturePermissionActivity { *; }
 -keep class dev.anilbeesetti.nextplayer.feature.capture.ScreenCaptureService { *; }
 -keep class dev.anilbeesetti.nextplayer.feature.capture.CaptureBubbleService { *; }
 -keep class * extends android.media.projection.MediaProjection$Callback { *; }

@@ -994,4 +994,6 @@
     <string name="storage_migrate_legacy">Migrate old captures (%1$d)</string>
     <string name="storage_migrated_done">Migrated %1$d files to Download/Moshaghel</string>
     <string name="storage_saved_to">Saved to: %1$s</string>
+    <string name="capture_hide_bubble">Hide floating bubble</string>
+    <string name="capture_collapse_bubble">Collapse</string>
 </resources>
