@@ -278,6 +278,13 @@ private fun MoreOptionsButtons(
                         onClick = { playerTools.isAudioOnlyDimActive = true },
                     )
                 }
+                item(key = R.string.tech_info) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.tech_info),
+                        painter = rememberVectorPainter(NextIcons.Decoder),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.TECH_INFO },
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

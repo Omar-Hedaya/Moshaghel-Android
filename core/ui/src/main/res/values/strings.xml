@@ -721,4 +721,26 @@
     <string name="audio_only_dim_mode">Audio-only dim</string>
     <string name="audio_only_dim_hint">Screen dimmed to save battery — audio keeps playing</string>
     <string name="audio_only_tap_to_wake">Tap anywhere to restore screen</string>
+    <string name="bookmark_title_hint">Title (optional)</string>
+    <string name="tech_info">Tech info</string>
+    <string name="tech_info_video">Video</string>
+    <string name="tech_info_audio">Audio</string>
+    <string name="tech_info_codec">Codec</string>
+    <string name="tech_info_resolution">Resolution</string>
+    <string name="tech_info_fps">FPS</string>
+    <string name="tech_info_bitrate">Bitrate</string>
+    <string name="tech_info_channels">Channels</string>
+    <string name="tech_info_sample_rate">Sample rate</string>
+    <string name="tech_info_decoder">Decoder</string>
+    <string name="tech_info_unavailable">N/A</string>
+    <string name="data_backup_export">Export data backup</string>
+    <string name="data_backup_export_desc">Bookmarks, watch history &amp; playlists (.json)</string>
+    <string name="data_backup_import">Import data backup</string>
+    <string name="data_backup_import_desc">Restore from Moshaghel_backup_*.json</string>
+    <string name="data_backup_export_success">Backup exported</string>
+    <string name="data_backup_export_failed">Couldn\'t export backup</string>
+    <string name="data_backup_import_success">Backup restored</string>
+    <string name="data_backup_import_failed">Couldn\'t import backup</string>
+    <string name="advanced_settings">Advanced</string>
+    <string name="advanced_settings_desc">Decoder, gestures, and developer options</string>
 </resources>

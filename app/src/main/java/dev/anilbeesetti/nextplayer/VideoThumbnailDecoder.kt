@@ -30,7 +30,11 @@ import coil3.util.component2
 import io.github.anilbeesetti.nextlib.mediainfo.MediaThumbnailRetriever
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okio.FileSystem
+
+private val thumbnailDecodeSemaphore = Semaphore(permits = 2)
 
 class VideoThumbnailDecoder(
     private val source: ImageSource,
@@ -100,8 +104,9 @@ class VideoThumbnailDecoder(
             }
         }
 
-        // Cache miss OR cache insufficient: decode fresh thumbnail
-        val rawBitmap = MediaMetadataRetriever().use { nativeRetriever ->
+        // Cache miss OR cache insufficient: throttle fresh thumbnail decoding
+        val rawBitmap = thumbnailDecodeSemaphore.withPermit {
+            MediaMetadataRetriever().use { nativeRetriever ->
             MediaThumbnailRetriever().use { ffmpegRetriever ->
                 val systemRetriever = runCatching {
                     nativeRetriever.apply { setDataSource(source = source) }
@@ -158,6 +163,7 @@ class VideoThumbnailDecoder(
                     }
                 } ?: throw IllegalStateException("Failed to get video thumbnail.")
             }
+        }
         }
 
         val srcWidth = rawBitmap.width

@@ -452,11 +452,12 @@ internal fun MediaPlayerContent(
             BookmarksDialog(
                 bookmarks = playerTools.bookmarks,
                 currentPositionMs = player.currentPosition.coerceAtLeast(0L),
-                onAddBookmark = {
+                onAddBookmark = { customTitle ->
                     val pos = player.currentPosition.coerceAtLeast(0L)
                     val saved = playerTools.addBookmark(
                         positionMs = pos,
                         defaultLabelPrefix = defaultLabel,
+                        customLabel = customTitle,
                     )
                     if (saved != null) {
                         Toast.makeText(
@@ -475,6 +476,27 @@ internal fun MediaPlayerContent(
                     }
                 },
                 onDeleteBookmark = { id -> playerTools.deleteBookmark(id) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.TECH_INFO -> {
+            val videoDecoderLabel = when (state.decoderServiceState.videoMode) {
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HARDWARE -> "HW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HW_PLUS -> "HW+"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG -> "SW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.AUTO, null -> "AUTO"
+            }
+            val audioDecoderLabel = when (state.decoderServiceState.audioMode) {
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HARDWARE -> "HW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HW_PLUS -> "HW+"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG -> "SW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.AUTO, null -> "AUTO"
+            }
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.TechInfoDialog(
+                player = player,
+                videoDecoderLabel = videoDecoderLabel,
+                audioDecoderLabel = audioDecoderLabel,
                 onDismiss = { playerTools.activeDialog = null },
             )
         }

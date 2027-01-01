@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.settings.screens.general
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun GeneralPreferencesScreen(viewModel: GeneralPreferencesViewModel) {
@@ -137,6 +139,90 @@ private fun GeneralPreferencesScreenContent(
                     enabled = !state.isBusy,
                     onClick = {
                         importDocument.launch(
+                            arrayOf(
+                                "application/json",
+                                "text/plain",
+                                "application/octet-stream",
+                            ),
+                        )
+                    },
+                )
+                val backupContext = androidx.compose.ui.platform.LocalContext.current
+                val backupScope = androidx.compose.runtime.rememberCoroutineScope()
+                val mediaRepository:
+                    dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository =
+                    org.koin.compose.koinInject()
+                val playlistRepository:
+                    dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository =
+                    org.koin.compose.koinInject()
+                val exportDataBackup = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json"),
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    backupScope.launch {
+                        val result = dev.anilbeesetti.nextplayer.settings.backup.MoshaghelDataBackup
+                            .exportToUri(
+                                context = backupContext,
+                                uri = uri,
+                                mediaRepository = mediaRepository,
+                                playlistRepository = playlistRepository,
+                            )
+                        val msgRes = if (result.isSuccess) {
+                            R.string.data_backup_export_success
+                        } else {
+                            R.string.data_backup_export_failed
+                        }
+                        Toast.makeText(
+                            backupContext,
+                            backupContext.getString(msgRes),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+                val importDataBackup = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    backupScope.launch {
+                        val result = dev.anilbeesetti.nextplayer.settings.backup.MoshaghelDataBackup
+                            .importFromUri(
+                                context = backupContext,
+                                uri = uri,
+                                mediaRepository = mediaRepository,
+                                playlistRepository = playlistRepository,
+                            )
+                        val msgRes = if (result.isSuccess) {
+                            R.string.data_backup_import_success
+                        } else {
+                            R.string.data_backup_import_failed
+                        }
+                        Toast.makeText(
+                            backupContext,
+                            backupContext.getString(msgRes),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(R.string.data_backup_export),
+                    description = stringResource(R.string.data_backup_export_desc),
+                    icon = NextIcons.ArrowUpward,
+                    enabled = !state.isBusy,
+                    onClick = {
+                        val timestamp = SimpleDateFormat(
+                            "yyyyMMdd-HHmmss",
+                            Locale.ROOT,
+                        ).format(Date())
+                        exportDataBackup.launch("Moshaghel_backup_$timestamp.json")
+                    },
+                )
+                ClickablePreferenceItem(
+                    title = stringResource(R.string.data_backup_import),
+                    description = stringResource(R.string.data_backup_import_desc),
+                    icon = NextIcons.ArrowDownward,
+                    enabled = !state.isBusy,
+                    onClick = {
+                        importDataBackup.launch(
                             arrayOf(
                                 "application/json",
                                 "text/plain",

@@ -77,6 +77,7 @@ enum class ActiveToolDialog {
     SLEEP_TIMER,
     AB_LOOP,
     BOOKMARKS,
+    TECH_INFO,
 }
 
 @Stable
@@ -121,8 +122,12 @@ class PlayerToolsController(
     fun addBookmark(
         positionMs: Long,
         defaultLabelPrefix: String,
+        customLabel: String? = null,
     ): VideoBookmark? {
         val key = currentMediaKey ?: return null
+        val resolvedLabel = customLabel?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "$defaultLabelPrefix ${bookmarks.size + 1}"
         val bookmark = VideoBookmarksStore.add(
             context = appContext,
             mediaKey = key,
@@ -130,7 +135,7 @@ class PlayerToolsController(
                 0L,
                 positionMs,
             ),
-            label = "$defaultLabelPrefix ${bookmarks.size + 1}",
+            label = resolvedLabel,
         )
         bookmarks = VideoBookmarksStore.load(
             context = appContext,

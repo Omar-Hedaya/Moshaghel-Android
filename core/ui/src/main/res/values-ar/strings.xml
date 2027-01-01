@@ -742,4 +742,26 @@
     <string name="audio_only_dim_mode">وضع الصوت فقط / تعتيم</string>
     <string name="audio_only_dim_hint">تم تعتيم الشاشة لتوفير البطارية — يستمر تشغيل الصوت</string>
     <string name="audio_only_tap_to_wake">اضغط في أي مكان لإعادة الشاشة</string>
+    <string name="bookmark_title_hint">عنوان قصير (اختياري)</string>
+    <string name="tech_info">معلومات تقنية</string>
+    <string name="tech_info_video">الفيديو</string>
+    <string name="tech_info_audio">الصوت</string>
+    <string name="tech_info_codec">الترميز</string>
+    <string name="tech_info_resolution">الدقة</string>
+    <string name="tech_info_fps">الإطارات/ث</string>
+    <string name="tech_info_bitrate">معدل البت</string>
+    <string name="tech_info_channels">القنوات</string>
+    <string name="tech_info_sample_rate">معدل العيّنات</string>
+    <string name="tech_info_decoder">المُفكّك</string>
+    <string name="tech_info_unavailable">غير متاح</string>
+    <string name="data_backup_export">تصدير نسخة احتياطية للبيانات</string>
+    <string name="data_backup_export_desc">الإشارات المرجعية، السجل، وقوائم التشغيل (.json)</string>
+    <string name="data_backup_import">استيراد نسخة احتياطية للبيانات</string>
+    <string name="data_backup_import_desc">الاستعادة من ملف Moshaghel_backup_*.json</string>
+    <string name="data_backup_export_success">تم تصدير النسخة الاحتياطية</string>
+    <string name="data_backup_export_failed">تعذّر تصدير النسخة الاحتياطية</string>
+    <string name="data_backup_import_success">تمت استعادة النسخة الاحتياطية</string>
+    <string name="data_backup_import_failed">تعذّر استيراد النسخة الاحتياطية</string>
+    <string name="advanced_settings">خيارات متقدمة</string>
+    <string name="advanced_settings_desc">المُفكّك، الإيماءات، وإعدادات المطوّر</string>
 </resources>

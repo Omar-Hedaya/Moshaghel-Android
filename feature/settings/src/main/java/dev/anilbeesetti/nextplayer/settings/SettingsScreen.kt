@@ -71,6 +71,20 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
     val settingRows = remember {
         SettingRow.entries.filter { BuildConfig.DEBUG || it.setting != Setting.DEVELOPER }
     }
+    val advancedSettings = remember {
+        setOf(
+            Setting.DECODER,
+            Setting.GESTURES,
+            Setting.DEVELOPER,
+        )
+    }
+    val primaryRows = remember(settingRows) {
+        settingRows.filterNot { it.setting in advancedSettings }
+    }
+    val advancedRows = remember(settingRows) {
+        settingRows.filter { it.setting in advancedSettings }
+    }
+    var showAdvanced by remember { mutableStateOf(false) }
     val focusState = rememberRestorableFocusState()
     var isCheckingForUpdates by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
@@ -113,7 +127,7 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            settingRows.forEachIndexed { index, row ->
+            primaryRows.forEachIndexed { index, row ->
                 key(row) {
                     ClickablePreferenceItem(
                         modifier = Modifier.restorableFocusItem(
@@ -142,7 +156,7 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                 },
                 icon = NextIcons.Update,
                 enabled = !isCheckingForUpdates,
-                isLastItem = true,
+                isLastItem = false,
                 onClick = {
                     if (isCheckingForUpdates) return@ClickablePreferenceItem
                     isCheckingForUpdates = true
@@ -177,6 +191,35 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                     }
                 },
             )
+            ClickablePreferenceItem(
+                modifier = Modifier.restorableFocusItem(
+                    state = focusState,
+                    "ADVANCED_SECTION",
+                ),
+                title = stringResource(id = R.string.advanced_settings),
+                description = stringResource(id = R.string.advanced_settings_desc),
+                icon = NextIcons.ExtraSettings,
+                isLastItem = !showAdvanced,
+                onClick = { showAdvanced = !showAdvanced },
+            )
+            if (showAdvanced) {
+                advancedRows.forEachIndexed { index, row ->
+                    key(row) {
+                        ClickablePreferenceItem(
+                            modifier = Modifier.restorableFocusItem(
+                                state = focusState,
+                                row.name,
+                            ),
+                            title = stringResource(id = row.titleResId),
+                            description = stringResource(id = row.descriptionResId),
+                            icon = row.icon,
+                            onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
+                            isFirstItem = false,
+                            isLastItem = index == advancedRows.lastIndex,
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -65,12 +65,21 @@ class AppModule {
                 ),
             )
         }
+        .memoryCachePolicy(CachePolicy.ENABLED)
+        .memoryCache {
+            coil3.memory.MemoryCache.Builder()
+                .maxSizePercent(
+                    context = context,
+                    percent = 0.15,
+                )
+                .build()
+        }
         .diskCachePolicy(CachePolicy.ENABLED)
         .diskCache(
             DiskCache.Builder()
                 .fileSystem(FileSystem.SYSTEM)
                 .directory(context.filesDir.resolve(relative = "thumbnails"))
-                .maxSizePercent(percent = 1.0)
+                .maxSizeBytes(size = 128L * 1024L * 1024L)
                 .build(),
         )
         .crossfade(enable = true)

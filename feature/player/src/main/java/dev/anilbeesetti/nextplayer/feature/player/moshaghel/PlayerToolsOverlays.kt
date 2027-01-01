@@ -289,11 +289,13 @@ fun AbLoopDialog(
 fun BookmarksDialog(
     bookmarks: List<VideoBookmark>,
     currentPositionMs: Long,
-    onAddBookmark: () -> Unit,
+    onAddBookmark: (String?) -> Unit,
     onJumpToBookmark: (Long) -> Unit,
     onDeleteBookmark: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var titleInput by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -304,8 +306,20 @@ fun BookmarksDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                OutlinedTextField(
+                    value = titleInput,
+                    onValueChange = { value -> titleInput = value.take(40) },
+                    label = {
+                        Text(text = stringResource(R.string.bookmark_title_hint))
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 FilledTonalButton(
-                    onClick = onAddBookmark,
+                    onClick = {
+                        onAddBookmark(titleInput.takeIf { it.isNotBlank() })
+                        titleInput = ""
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
@@ -498,5 +512,166 @@ fun ScreenshotPreviewBanner(
                 Text(text = stringResource(R.string.screenshot_view))
             }
         }
+    }
+}
+
+@Composable
+fun TechInfoDialog(
+    player: androidx.media3.common.Player,
+    videoDecoderLabel: String,
+    audioDecoderLabel: String,
+    onDismiss: () -> Unit,
+) {
+    val unavailable = stringResource(R.string.tech_info_unavailable)
+    val videoFormat = remember(player.currentTracks) {
+        player.currentTracks.groups
+            .firstOrNull {
+                it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO && it.isSelected
+            }
+            ?.let { group ->
+                (0 until group.length)
+                    .firstOrNull { group.isTrackSelected(it) }
+                    ?.let { group.getTrackFormat(it) }
+            }
+    }
+    val audioFormat = remember(player.currentTracks) {
+        player.currentTracks.groups
+            .firstOrNull {
+                it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected
+            }
+            ?.let { group ->
+                (0 until group.length)
+                    .firstOrNull { group.isTrackSelected(it) }
+                    ?.let { group.getTrackFormat(it) }
+            }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = stringResource(R.string.tech_info))
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.tech_info_video),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_codec),
+                    value = videoFormat?.codecs
+                        ?: videoFormat?.sampleMimeType
+                        ?: unavailable,
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_resolution),
+                    value = if (
+                        videoFormat != null &&
+                        videoFormat.width > 0 &&
+                        videoFormat.height > 0
+                    ) {
+                        "${videoFormat.width} × ${videoFormat.height}"
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_fps),
+                    value = if (videoFormat != null && videoFormat.frameRate > 0f) {
+                        String.format(
+                            java.util.Locale.ROOT,
+                            "%.2f",
+                            videoFormat.frameRate,
+                        )
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_bitrate),
+                    value = if (videoFormat != null && videoFormat.bitrate > 0) {
+                        "${videoFormat.bitrate / 1000} kbps"
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_decoder),
+                    value = videoDecoderLabel,
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    text = stringResource(R.string.tech_info_audio),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_codec),
+                    value = audioFormat?.codecs
+                        ?: audioFormat?.sampleMimeType
+                        ?: unavailable,
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_channels),
+                    value = if (audioFormat != null && audioFormat.channelCount > 0) {
+                        "${audioFormat.channelCount}"
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_sample_rate),
+                    value = if (audioFormat != null && audioFormat.sampleRate > 0) {
+                        "${audioFormat.sampleRate} Hz"
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_bitrate),
+                    value = if (audioFormat != null && audioFormat.bitrate > 0) {
+                        "${audioFormat.bitrate / 1000} kbps"
+                    } else {
+                        unavailable
+                    },
+                )
+                TechInfoRow(
+                    label = stringResource(R.string.tech_info_decoder),
+                    value = audioDecoderLabel,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun TechInfoRow(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
