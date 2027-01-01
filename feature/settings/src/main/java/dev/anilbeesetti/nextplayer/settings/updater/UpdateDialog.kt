@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.settings.updater
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -38,9 +39,17 @@ private sealed interface UpdateDialogState {
 fun UpdateAvailableDialog(
     update: AvailableUpdate,
     onDismiss: () -> Unit,
+    currentVersion: String? = null,
+    onSkipVersion: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val installedVersion = remember(
+        context,
+        currentVersion,
+    ) {
+        currentVersion ?: GitHubAppUpdater.getCurrentVersionName(context)
+    }
     var dialogState by remember(update) {
         mutableStateOf<UpdateDialogState>(UpdateDialogState.Idle)
     }
@@ -112,6 +121,18 @@ fun UpdateAvailableDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (installedVersion.isNotBlank()) {
+                    Text(
+                        text = stringResource(
+                            id = R.string.update_version_comparison,
+                            installedVersion,
+                            update.release.tagName,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
                 Text(
                     text = releaseNotes,
                     style = MaterialTheme.typography.bodyMedium,
@@ -211,11 +232,29 @@ fun UpdateAvailableDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = dialogState !is UpdateDialogState.Downloading,
-            ) {
-                Text(text = stringResource(id = R.string.later))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = {
+                        GitHubAppUpdater.setSkippedUpdateTag(
+                            context = context,
+                            tagName = update.release.tagName,
+                        )
+                        if (onSkipVersion != null) {
+                            onSkipVersion()
+                        } else {
+                            onDismiss()
+                        }
+                    },
+                    enabled = dialogState !is UpdateDialogState.Downloading,
+                ) {
+                    Text(text = stringResource(id = R.string.skip_version))
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = dialogState !is UpdateDialogState.Downloading,
+                ) {
+                    Text(text = stringResource(id = R.string.later))
+                }
             }
         },
     )

@@ -15,8 +15,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "com.omarhedaya.moshaghel"
-        versionCode = 81
-        versionName = "0.23.0-nightly.2"
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 10000
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }

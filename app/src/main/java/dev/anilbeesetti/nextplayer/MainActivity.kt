@@ -221,6 +221,7 @@ class MainActivity : AppCompatActivity() {
                     fun triggerManualUpdateCheck() {
                         if (isCheckingForUpdates) return
                         isCheckingForUpdates = true
+                        GitHubAppUpdater.clearSkippedUpdateTag(context)
                         scope.launch {
                             val currentVersion = GitHubAppUpdater.getCurrentVersionName(context)
                             when (val result = GitHubAppUpdater.checkForUpdate(currentVersion)) {
@@ -262,7 +263,13 @@ class MainActivity : AppCompatActivity() {
                         val result = GitHubAppUpdater.checkForUpdate(
                             currentVersionName = BuildConfig.VERSION_NAME,
                         )
-                        if (result is UpdateCheckResult.UpdateAvailable) {
+                        if (
+                            result is UpdateCheckResult.UpdateAvailable &&
+                            !GitHubAppUpdater.isVersionSkipped(
+                                context = context,
+                                tagName = result.update.release.tagName,
+                            )
+                        ) {
                             availableUpdate = result.update
                         }
                     }
@@ -270,6 +277,7 @@ class MainActivity : AppCompatActivity() {
                     availableUpdate?.let { update ->
                         UpdateAvailableDialog(
                             update = update,
+                            currentVersion = BuildConfig.VERSION_NAME,
                             onDismiss = { availableUpdate = null },
                         )
                     }

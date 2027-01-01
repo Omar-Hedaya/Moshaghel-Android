@@ -687,4 +687,6 @@
     <string name="app_font_noto_arabic">Noto Sans Arabic</string>
     <string name="app_font_system">System font</string>
     <string name="update_checksum_failed">Checksum verification failed (SHA-256). Please retry.</string>
+    <string name="skip_version">Skip version</string>
+    <string name="update_version_comparison">Current: %1$s  →  New: %2$s</string>
 </resources>

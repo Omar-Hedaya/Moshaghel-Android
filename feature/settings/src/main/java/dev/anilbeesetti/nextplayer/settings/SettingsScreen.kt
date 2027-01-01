@@ -146,6 +146,7 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                 onClick = {
                     if (isCheckingForUpdates) return@ClickablePreferenceItem
                     isCheckingForUpdates = true
+                    GitHubAppUpdater.clearSkippedUpdateTag(context)
                     scope.launch {
                         val currentVersion = GitHubAppUpdater.getCurrentVersionName(context)
                         when (val result = GitHubAppUpdater.checkForUpdate(currentVersion)) {

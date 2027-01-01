@@ -74,7 +74,13 @@ jobs:
             )
           fi
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ${TAG_NAME}"
+          VERSION_NAME="${TAG_NAME#v}"
+          VERSION_NAME="${VERSION_NAME%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "version_name=${TAG_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG_NAME} (versionName=${TAG_NAME#v}, versionCode=${VERSION_CODE})"
 
       - name: Decode release keystore
         id: signing
@@ -101,6 +107,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}" \
             -Pandroid.injected.signing.store.file="${{ steps.signing.outputs.keystore_path }}" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -108,7 +116,10 @@ jobs:
 
       - name: Build fallback debug-signed release APK
         if: steps.signing.outputs.has_release_key != 'true'
-        run: ./gradlew :app:assembleRelease-with-debug-signing
+        run: |
+          ./gradlew :app:assembleRelease-with-debug-signing \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}"
 
       - name: Clean up temporary keystore
         if: always()

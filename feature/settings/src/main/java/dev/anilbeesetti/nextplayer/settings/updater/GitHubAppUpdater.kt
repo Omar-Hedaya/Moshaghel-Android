@@ -24,6 +24,8 @@ private const val CONNECT_TIMEOUT_MS = 10_000
 private const val READ_TIMEOUT_MS = 30_000
 private const val MAX_REDIRECTS = 5
 private const val BUFFER_SIZE = 8 * 1024
+private const val UPDATE_PREFS_NAME = "moshaghel_prefs"
+private const val KEY_SKIPPED_UPDATE_TAG = "skipped_update_tag"
 
 @Serializable
 data class GitHubRelease(
@@ -98,12 +100,17 @@ object GitHubAppUpdater {
             connection.disconnect()
 
             val release = json.decodeFromString<GitHubRelease>(responseBody)
-            if (
-                !isNewerVersion(
-                    remoteTag = release.tagName,
-                    currentVersion = currentVersionName,
+            val remoteVersion = parseVersion(release.tagName)
+            val currentVersion = parseVersion(currentVersionName)
+            if (remoteVersion == null || currentVersion == null) {
+                return@withContext UpdateCheckResult.Error(
+                    IllegalStateException(
+                        "Unable to parse version (remote=${release.tagName}, " +
+                            "current=$currentVersionName)",
+                    ),
                 )
-            ) {
+            }
+            if (remoteVersion <= currentVersion) {
                 return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
             }
             val apkAsset = selectApkAsset(
@@ -129,6 +136,54 @@ object GitHubAppUpdater {
         } catch (t: Throwable) {
             UpdateCheckResult.Error(t)
         }
+    }
+
+    fun getSkippedUpdateTag(context: Context): String? = context
+        .getSharedPreferences(
+            UPDATE_PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+        .getString(
+            KEY_SKIPPED_UPDATE_TAG,
+            null,
+        )
+        ?.takeIf { it.isNotBlank() }
+
+    fun setSkippedUpdateTag(
+        context: Context,
+        tagName: String,
+    ) {
+        context.getSharedPreferences(
+            UPDATE_PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .putString(
+                KEY_SKIPPED_UPDATE_TAG,
+                normalizeVersionTag(tagName),
+            )
+            .apply()
+    }
+
+    fun clearSkippedUpdateTag(context: Context) {
+        context.getSharedPreferences(
+            UPDATE_PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .remove(KEY_SKIPPED_UPDATE_TAG)
+            .apply()
+    }
+
+    fun isVersionSkipped(
+        context: Context,
+        tagName: String,
+    ): Boolean {
+        val skipped = getSkippedUpdateTag(context) ?: return false
+        return skipped.equals(
+            normalizeVersionTag(tagName),
+            ignoreCase = true,
+        )
     }
 
     suspend fun downloadApk(
@@ -390,6 +445,13 @@ object GitHubAppUpdater {
         return apkAssets.first()
     }
 
+    internal fun normalizeVersionTag(raw: String): String = raw
+        .trim()
+        .removePrefix("v")
+        .removePrefix("V")
+        .substringBefore("+")
+        .trim()
+
     internal fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean {
         val remote = parseVersion(remoteTag) ?: return false
         val current = parseVersion(currentVersion) ?: return false
@@ -397,19 +459,21 @@ object GitHubAppUpdater {
     }
 
     private fun parseVersion(raw: String): ParsedVersion? {
-        val trimmed = raw.trim().removePrefix("v").removePrefix("V")
-        if (trimmed.isEmpty()) return null
+        val normalized = normalizeVersionTag(raw)
+        if (normalized.isEmpty()) return null
 
-        val parts = trimmed.split(
+        val parts = normalized.split(
             "-",
             limit = 2,
         )
-        val coreNumbers = parts[0]
-            .split(".")
-            .mapNotNull { it.toIntOrNull() }
-        if (coreNumbers.isEmpty()) return null
+        val coreTokens = parts[0].split(".")
+        if (coreTokens.isEmpty() || coreTokens.any { it.isEmpty() }) return null
+        val coreNumbers = coreTokens.map { token ->
+            token.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        }
 
-        val preRelease = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        val preRelease = parts.getOrNull(1)
+            ?.takeIf { it.isNotBlank() }
         return ParsedVersion(
             core = coreNumbers,
             preRelease = preRelease,
@@ -431,7 +495,7 @@ object GitHubAppUpdater {
                 if (a != b) return a.compareTo(b)
             }
 
-            // A stable release (no pre-release suffix) is newer than a pre-release.
+            // Per SemVer 2.0: a normal release has higher precedence than a pre-release.
             if (preRelease == null && other.preRelease == null) return 0
             if (preRelease == null) return 1
             if (other.preRelease == null) return -1
@@ -449,6 +513,8 @@ object GitHubAppUpdater {
                 val bNum = b.toIntOrNull()
                 val cmp = when {
                     aNum != null && bNum != null -> aNum.compareTo(bNum)
+                    aNum != null -> -1
+                    bNum != null -> 1
                     else -> a.compareTo(
                         b,
                         ignoreCase = true,

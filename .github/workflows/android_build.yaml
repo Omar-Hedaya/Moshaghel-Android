@@ -80,7 +80,12 @@ jobs:
           PY
           )
           echo "next_tag=${NEXT_TAG}" >> "$GITHUB_OUTPUT"
-          echo "Next release tag: ${NEXT_TAG}"
+          VERSION_NAME="${NEXT_TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Next release tag: ${NEXT_TAG} (versionName=${VERSION_NAME}, versionCode=${VERSION_CODE})"
 
       - name: Decode release keystore
         id: keystore
@@ -108,6 +113,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}" \
             -Pandroid.injected.signing.store.file="${{ steps.keystore.outputs.keystore_path }}" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -118,7 +125,9 @@ jobs:
       - name: Build fallback debug-signed arm64-v8a release APK
         if: github.event_name == 'push' && steps.keystore.outputs.has_release_key != 'true'
         run: |
-          ./gradlew :app:assembleRelease-with-debug-signing
+          ./gradlew :app:assembleRelease-with-debug-signing \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}"
           mkdir -p release-assets
           cp app/build/outputs/apk/release-with-debug-signing/app-arm64-v8a-release-with-debug-signing.apk "release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-arm64-v8a.apk"
 

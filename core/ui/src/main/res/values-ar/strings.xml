@@ -708,4 +708,6 @@
     <string name="undo">تراجع</string>
     <string name="watch_video">مشاهدة الفيديو</string>
     <string name="update_checksum_failed">فشل التحقق من سلامة الملف (SHA-256). يرجى إعادة المحاولة.</string>
+    <string name="skip_version">تخطي الإصدار</string>
+    <string name="update_version_comparison">الحالي: %1$s  ←  الجديد: %2$s</string>
 </resources>

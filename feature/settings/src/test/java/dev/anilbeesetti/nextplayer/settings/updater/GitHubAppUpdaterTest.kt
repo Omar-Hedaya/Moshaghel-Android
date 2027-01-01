@@ -199,4 +199,38 @@ class GitHubAppUpdaterTest {
             ),
         )
     }
+
+    @Test
+    fun `isNewerVersion ignores build metadata and rejects invalid tags`() {
+        assertFalse(
+            GitHubAppUpdater.isNewerVersion(
+                "v1.0.2+build.9",
+                "1.0.2",
+            ),
+        )
+        assertFalse(
+            GitHubAppUpdater.isNewerVersion(
+                "V1.0.2",
+                "v1.0.2+42",
+            ),
+        )
+        assertFalse(
+            GitHubAppUpdater.isNewerVersion(
+                "invalid-tag",
+                "1.0.2",
+            ),
+        )
+        assertFalse(
+            GitHubAppUpdater.isNewerVersion(
+                "v1.a.0",
+                "1.0.2",
+            ),
+        )
+        assertTrue(
+            GitHubAppUpdater.isNewerVersion(
+                "v1.0.0-alpha.beta",
+                "1.0.0-alpha.1",
+            ),
+        )
+    }
 }
