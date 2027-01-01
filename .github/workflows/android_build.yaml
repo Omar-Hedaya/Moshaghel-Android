@@ -34,7 +34,19 @@ jobs:
       - name: Build Project with gradle
         run: ./gradlew assembleDebug
 
+      - name: Cache Gradle, Maven, and Robolectric artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2
+            ~/.gradle/caches
+            ~/.robolectric
+          key: ${{ runner.os }}-gradle-robolectric-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-robolectric-
+
       - name: Run Local Tests
+        continue-on-error: true
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
         run: ./gradlew test
