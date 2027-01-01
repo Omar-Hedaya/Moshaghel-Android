@@ -123,7 +123,7 @@ object MoshaghelDataBackup {
                         )
                         put(
                             "lastPlayedTime",
-                            video.lastPlayedTime ?: 0L,
+                            video.lastPlayedAt?.time ?: 0L,
                         )
                         put(
                             "duration",
@@ -141,7 +141,7 @@ object MoshaghelDataBackup {
             summaries.forEach { summary ->
                 val record = playlistRepository.getPlaylist(summary.id) ?: return@forEach
                 val urisArray = JSONArray().apply {
-                    record.items.forEach { item -> put(item.uriString) }
+                    record.items.forEach { item -> put(item.uri) }
                 }
                 put(
                     JSONObject().apply {
