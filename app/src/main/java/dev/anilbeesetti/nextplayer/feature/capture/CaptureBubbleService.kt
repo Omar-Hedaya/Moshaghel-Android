@@ -207,12 +207,14 @@ class CaptureBubbleService : Service() {
             resetAutoCollapseTimer()
             val state = ScreenCaptureService.sessionState.value
             if (state.isRecording) {
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this, ScreenCaptureService::class.java).apply {
-                        action = ScreenCaptureService.ACTION_STOP
-                    },
-                )
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        this,
+                        Intent(this, ScreenCaptureService::class.java).apply {
+                            action = ScreenCaptureService.ACTION_STOP
+                        },
+                    )
+                }
                 setExpanded(false)
             } else {
                 setExpanded(false)
@@ -230,11 +232,13 @@ class CaptureBubbleService : Service() {
             val state = ScreenCaptureService.sessionState.value
             if (state.isRecording) {
                 resetAutoCollapseTimer()
-                startService(
-                    Intent(this, ScreenCaptureService::class.java).apply {
-                        action = ScreenCaptureService.ACTION_PAUSE_RESUME
-                    },
-                )
+                runCatching {
+                    startService(
+                        Intent(this, ScreenCaptureService::class.java).apply {
+                            action = ScreenCaptureService.ACTION_PAUSE_RESUME
+                        },
+                    )
+                }
             }
         }
 
@@ -243,10 +247,20 @@ class CaptureBubbleService : Service() {
             description = getString(R.string.capture_screenshot),
         ) {
             setExpanded(false)
-            CapturePermissionActivity.start(
-                context = this,
-                mode = CapturePermissionActivity.MODE_SCREENSHOT,
-            )
+            if (ScreenCaptureService.sessionState.value.isRecording) {
+                runCatching {
+                    startService(
+                        Intent(this, ScreenCaptureService::class.java).apply {
+                            action = ScreenCaptureService.ACTION_SCREENSHOT
+                        },
+                    )
+                }
+            } else {
+                CapturePermissionActivity.start(
+                    context = this,
+                    mode = CapturePermissionActivity.MODE_SCREENSHOT,
+                )
+            }
         }
 
         val collapseBtn = makeBubbleAction(
@@ -414,6 +428,8 @@ class CaptureBubbleService : Service() {
     private fun setExpanded(expanded: Boolean) {
         isExpanded = expanded
         actionStrip?.visibility = if (expanded) View.VISIBLE else View.GONE
+        // Only one record control is ever visible: the collapsed trigger hides while the bar is open.
+        mainButton?.visibility = if (expanded) View.GONE else View.VISIBLE
         mainHandler.removeCallbacks(autoCollapseRunnable)
         if (expanded) {
             mainHandler.postDelayed(autoCollapseRunnable, AUTO_COLLAPSE_MS)

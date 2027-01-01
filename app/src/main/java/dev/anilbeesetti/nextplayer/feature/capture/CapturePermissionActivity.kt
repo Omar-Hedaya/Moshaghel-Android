@@ -37,10 +37,12 @@ class CapturePermissionActivity : ComponentActivity() {
                     result.data,
                 )
             }
-            ContextCompat.startForegroundService(
-                this,
-                serviceIntent,
-            )
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    serviceIntent,
+                )
+            }
         }
         finish()
         @Suppress("DEPRECATION")

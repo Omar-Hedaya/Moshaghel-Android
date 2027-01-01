@@ -54,6 +54,12 @@ class ScreenCaptureService : Service() {
 
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
+
+    @Volatile
+    private var recordWidth = 0
+
+    @Volatile
+    private var recordHeight = 0
     private var videoEncoder: MediaCodec? = null
     private var videoInputSurface: Surface? = null
     private var audioEncoder: MediaCodec? = null
@@ -84,11 +90,18 @@ class ScreenCaptureService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        when (intent?.action) {
-            ACTION_START_RECORD -> handleStartRecord(intent)
-            ACTION_PAUSE_RESUME -> handlePauseResume()
-            ACTION_STOP -> stopRecordingAndSelf()
-            ACTION_SCREENSHOT -> handleQuickScreenshot(intent)
+        try {
+            when (intent?.action) {
+                ACTION_START_RECORD -> handleStartRecord(intent)
+                ACTION_PAUSE_RESUME -> handlePauseResume()
+                ACTION_STOP -> stopRecordingAndSelf()
+                ACTION_SCREENSHOT -> handleQuickScreenshot(intent)
+            }
+        } catch (t: Throwable) {
+            sessionStateInternal.value = sessionStateInternal.value.copy(
+                lastError = t.message ?: "Capture failed",
+            )
+            if (!recordingFlag.get()) stopSelf()
         }
         return START_NOT_STICKY
     }
@@ -213,6 +226,8 @@ class ScreenCaptureService : Service() {
                 )
             }
 
+            recordWidth = targetWidth
+            recordHeight = targetHeight
             virtualDisplay = projection.createVirtualDisplay(
                 "MoshaghelCapture",
                 targetWidth,
@@ -594,22 +609,139 @@ class ScreenCaptureService : Service() {
     }
 
     private fun handleQuickScreenshot(intent: Intent) {
-        val resultCode = intent.getIntExtra(
-            EXTRA_RESULT_CODE,
-            Activity.RESULT_CANCELED,
-        )
-        val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(
-                EXTRA_RESULT_DATA,
-                Intent::class.java,
+        try {
+            if (recordingFlag.get() && virtualDisplay != null) {
+                captureDuringRecording()
+                return
+            }
+            val resultCode = intent.getIntExtra(
+                EXTRA_RESULT_CODE,
+                Activity.RESULT_CANCELED,
             )
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(EXTRA_RESULT_DATA)
+            val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(
+                    EXTRA_RESULT_DATA,
+                    Intent::class.java,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(EXTRA_RESULT_DATA)
+            }
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                // No projection session: ask for permission (NEW_TASK is added by start()).
+                CapturePermissionActivity.start(
+                    context = this,
+                    mode = CapturePermissionActivity.MODE_SCREENSHOT,
+                )
+                stopSelf()
+                return
+            }
+            captureWithNewProjection(resultCode, data)
+        } catch (t: Throwable) {
+            failScreenshot(t)
         }
-        if (resultCode != Activity.RESULT_OK || data == null) return
+    }
 
+    private fun failScreenshot(t: Throwable) {
+        if (!recordingFlag.get()) {
+            sessionStateInternal.value = sessionStateInternal.value.copy(
+                lastError = t.message ?: "Screenshot failed",
+            )
+            @Suppress("DEPRECATION")
+            runCatching { stopForeground(true) }
+            runCatching { mediaProjection?.stop() }
+            stopSelf()
+        } else {
+            sessionStateInternal.value = sessionStateInternal.value.copy(
+                lastError = t.message ?: "Screenshot failed",
+            )
+        }
+    }
+
+    private fun saveScreenshotImage(
+        image: android.media.Image,
+        width: Int,
+        height: Int,
+    ) {
+        val plane = image.planes[0]
+        val pixelStride = plane.pixelStride
+        val rowPadding = plane.rowStride - pixelStride * width
+        val bitmap = Bitmap.createBitmap(
+            width + rowPadding / pixelStride,
+            height,
+            Bitmap.Config.ARGB_8888,
+        )
+        bitmap.copyPixelsFromBuffer(plane.buffer)
+        val cropped = Bitmap.createBitmap(bitmap, 0, 0, width, height)
+        val name = CaptureDirectoryManager.buildFileName(isVideo = false)
+        val tmpShot = File(
+            CaptureDirectoryManager.tempDir(this),
+            "$name.tmp",
+        )
+        val dstShot = File(
+            CaptureDirectoryManager.screenshotsDirectory(this),
+            name,
+        )
+        FileOutputStream(tmpShot).use { out ->
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        val committed = CaptureDirectoryManager.commitTempFileAtomically(
+            context = this,
+            tempFile = tmpShot,
+            finalFile = dstShot,
+            mimeType = "image/png",
+        )
+        if (cropped != bitmap) cropped.recycle()
+        bitmap.recycle()
+        sessionStateInternal.value = sessionStateInternal.value.copy(
+            lastSavedFile = committed.absolutePath,
+        )
+    }
+
+    /** Screenshot using the already-running projection by temporarily pointing the display at an ImageReader. */
+    private fun captureDuringRecording() {
+        val display = virtualDisplay ?: return
+        val width = recordWidth
+        val height = recordHeight
+        val encoderSurface = videoInputSurface
+        if (width <= 0 || height <= 0 || encoderSurface == null) return
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val finished = AtomicBoolean(false)
+        val restore = {
+            runCatching { display.surface = encoderSurface }
+            runCatching { reader.close() }
+        }
+        reader.setOnImageAvailableListener(
+            { r ->
+                if (finished.get()) return@setOnImageAvailableListener
+                val image = runCatching { r.acquireLatestImage() }.getOrNull()
+                    ?: return@setOnImageAvailableListener
+                if (!finished.compareAndSet(false, true)) {
+                    image.close()
+                    return@setOnImageAvailableListener
+                }
+                runCatching { saveScreenshotImage(image, width, height) }
+                runCatching { image.close() }
+                restore()
+            },
+            handler,
+        )
+        display.surface = reader.surface
+        handler.postDelayed(
+            {
+                if (finished.compareAndSet(false, true)) restore()
+            },
+            SCREENSHOT_TIMEOUT_MS,
+        )
+    }
+
+    private fun captureWithNewProjection(
+        resultCode: Int,
+        data: Intent,
+    ) {
         ensureNotificationChannel()
+        // startForeground (mediaProjection type) must precede getMediaProjection/createVirtualDisplay.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -623,90 +755,69 @@ class ScreenCaptureService : Service() {
             )
         }
         val pm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val projection = pm.getMediaProjection(
-            resultCode,
-            data,
-        ) ?: run {
-            stopSelf()
+        val projection = pm.getMediaProjection(resultCode, data)
+        if (projection == null) {
+            failScreenshot(IllegalStateException("No media projection"))
             return
         }
+        mediaProjection = projection
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        // Android 14+ requires a registered callback before createVirtualDisplay.
+        projection.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    if (!recordingFlag.get()) stopSelf()
+                }
+            },
+            handler,
+        )
         val metrics = DisplayMetrics()
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealMetrics(metrics)
-        val reader = ImageReader.newInstance(
-            metrics.widthPixels,
-            metrics.heightPixels,
-            PixelFormat.RGBA_8888,
-            2,
-        )
-        val vd = projection.createVirtualDisplay(
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val shotDisplay = projection.createVirtualDisplay(
             "MoshaghelShot",
-            metrics.widthPixels,
-            metrics.heightPixels,
+            width,
+            height,
             metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface,
             null,
-            null,
+            handler,
         )
+        val finished = AtomicBoolean(false)
+        val cleanup = {
+            runCatching { shotDisplay?.release() }
+            runCatching { reader.close() }
+            runCatching { projection.stop() }
+            mediaProjection = null
+            @Suppress("DEPRECATION")
+            runCatching { stopForeground(true) }
+            stopSelf()
+        }
         reader.setOnImageAvailableListener(
             { r ->
-                val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
-                runCatching {
-                    val plane = image.planes[0]
-                    val buffer = plane.buffer
-                    val pixelStride = plane.pixelStride
-                    val rowStride = plane.rowStride
-                    val rowPadding = rowStride - pixelStride * metrics.widthPixels
-                    val bitmap = Bitmap.createBitmap(
-                        metrics.widthPixels + rowPadding / pixelStride,
-                        metrics.heightPixels,
-                        Bitmap.Config.ARGB_8888,
-                    )
-                    bitmap.copyPixelsFromBuffer(buffer)
-                    val cropped = Bitmap.createBitmap(
-                        bitmap,
-                        0,
-                        0,
-                        metrics.widthPixels,
-                        metrics.heightPixels,
-                    )
-                    val name = CaptureDirectoryManager.buildFileName(isVideo = false)
-                    val tmpShot = File(
-                        CaptureDirectoryManager.tempDir(this),
-                        "$name.tmp",
-                    )
-                    val dstShot = File(
-                        CaptureDirectoryManager.ensureDefaultDirectory(this),
-                        name,
-                    )
-                    FileOutputStream(tmpShot).use { out ->
-                        cropped.compress(
-                            Bitmap.CompressFormat.PNG,
-                            100,
-                            out,
-                        )
-                    }
-                    val committed = CaptureDirectoryManager.commitTempFileAtomically(
-                        context = this,
-                        tempFile = tmpShot,
-                        finalFile = dstShot,
-                        mimeType = "image/png",
-                    )
-                    if (cropped != bitmap) cropped.recycle()
-                    bitmap.recycle()
-                    sessionStateInternal.value = sessionStateInternal.value.copy(
-                        lastSavedFile = committed.absolutePath,
-                    )
+                if (finished.get()) return@setOnImageAvailableListener
+                val image = runCatching { r.acquireLatestImage() }.getOrNull()
+                    ?: return@setOnImageAvailableListener
+                if (!finished.compareAndSet(false, true)) {
+                    image.close()
+                    return@setOnImageAvailableListener
                 }
-                image.close()
-                vd?.release()
-                reader.close()
-                projection.stop()
-                stopSelf()
+                runCatching { saveScreenshotImage(image, width, height) }
+                runCatching { image.close() }
+                cleanup()
             },
-            null,
+            handler,
+        )
+        handler.postDelayed(
+            {
+                if (finished.compareAndSet(false, true)) cleanup()
+            },
+            SCREENSHOT_TIMEOUT_MS,
         )
     }
 
@@ -846,6 +957,7 @@ class ScreenCaptureService : Service() {
 
     companion object {
         private const val IDLE_REPEAT_AFTER_US = 500_000L
+        private const val SCREENSHOT_TIMEOUT_MS = 3_000L
 
         const val ACTION_START_RECORD = "dev.anilbeesetti.nextplayer.capture.START"
         const val ACTION_PAUSE_RESUME = "dev.anilbeesetti.nextplayer.capture.PAUSE_RESUME"
