@@ -1,0 +1,552 @@
+package dev.anilbeesetti.nextplayer.feature.player.moshaghel
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.text.Cue
+import java.io.File
+import java.io.FileOutputStream
+import java.lang.ref.WeakReference
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+sealed interface SleepTimerMode {
+    data object Off : SleepTimerMode
+    data class Countdown(val remainingSeconds: Long) : SleepTimerMode
+    data object EndOfVideo : SleepTimerMode
+}
+
+data class AbLoopPoints(
+    val pointAMs: Long? = null,
+    val pointBMs: Long? = null,
+) {
+    val isActive: Boolean
+        get() = pointAMs != null && pointBMs != null && pointBMs > pointAMs
+
+    fun withPointA(positionMs: Long): AbLoopPoints {
+        val safeA = max(
+            0L,
+            positionMs,
+        )
+        val validB = pointBMs?.takeIf { it > safeA }
+        return AbLoopPoints(
+            pointAMs = safeA,
+            pointBMs = validB,
+        )
+    }
+
+    fun withPointB(positionMs: Long): AbLoopPoints? {
+        val a = pointAMs ?: return null
+        if (positionMs <= a) return null
+        return copy(pointBMs = positionMs)
+    }
+}
+
+data class VideoBookmark(
+    val id: String,
+    val positionMs: Long,
+    val label: String,
+    val createdAtMs: Long,
+)
+
+enum class ActiveToolDialog {
+    SLEEP_TIMER,
+    AB_LOOP,
+    BOOKMARKS,
+}
+
+@Stable
+class PlayerToolsController(
+    context: Context,
+) {
+    private val appContext = context.applicationContext
+
+    var sleepTimerMode by mutableStateOf<SleepTimerMode>(SleepTimerMode.Off)
+    var abLoopPoints by mutableStateOf(AbLoopPoints())
+    var bookmarks by mutableStateOf<List<VideoBookmark>>(emptyList())
+    var activeDialog by mutableStateOf<ActiveToolDialog?>(null)
+    var isAudioOnlyDimActive by mutableStateOf(false)
+    var lastScreenshotUri by mutableStateOf<Uri?>(null)
+    var normalizeArabicSubtitles by mutableStateOf(
+        SubtitleArabicNormalizer.isEnabled(appContext),
+    )
+
+    private var videoSurfaceRef: WeakReference<View>? = null
+    private var currentMediaKey: String? = null
+
+    fun attachVideoSurface(view: View?) {
+        videoSurfaceRef = view?.let { WeakReference(it) }
+    }
+
+    fun getVideoSurface(): View? = videoSurfaceRef?.get()
+
+    fun updateMediaKey(mediaKey: String?) {
+        if (mediaKey == currentMediaKey) return
+        currentMediaKey = mediaKey
+        abLoopPoints = AbLoopPoints()
+        bookmarks = if (mediaKey.isNullOrBlank()) {
+            emptyList()
+        } else {
+            VideoBookmarksStore.load(
+                context = appContext,
+                mediaKey = mediaKey,
+            )
+        }
+    }
+
+    fun addBookmark(
+        positionMs: Long,
+        defaultLabelPrefix: String,
+    ): VideoBookmark? {
+        val key = currentMediaKey ?: return null
+        val bookmark = VideoBookmarksStore.add(
+            context = appContext,
+            mediaKey = key,
+            positionMs = max(
+                0L,
+                positionMs,
+            ),
+            label = "$defaultLabelPrefix ${bookmarks.size + 1}",
+        )
+        bookmarks = VideoBookmarksStore.load(
+            context = appContext,
+            mediaKey = key,
+        )
+        return bookmark
+    }
+
+    fun deleteBookmark(id: String) {
+        val key = currentMediaKey ?: return
+        VideoBookmarksStore.delete(
+            context = appContext,
+            mediaKey = key,
+            id = id,
+        )
+        bookmarks = VideoBookmarksStore.load(
+            context = appContext,
+            mediaKey = key,
+        )
+    }
+
+    fun setSubtitleRtlNormalization(enabled: Boolean) {
+        normalizeArabicSubtitles = enabled
+        SubtitleArabicNormalizer.setEnabled(
+            context = appContext,
+            enabled = enabled,
+        )
+    }
+}
+
+val LocalPlayerTools = compositionLocalOf<PlayerToolsController?> { null }
+
+object VideoBookmarksStore {
+    private const val PREFS_NAME = "moshaghel_player_bookmarks"
+
+    fun load(
+        context: Context,
+        mediaKey: String,
+    ): List<VideoBookmark> {
+        val raw = context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        ).getString(
+            mediaKey,
+            null,
+        ) ?: return emptyList()
+
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    add(
+                        VideoBookmark(
+                            id = obj.getString("id"),
+                            positionMs = obj.getLong("positionMs"),
+                            label = obj.optString(
+                                "label",
+                                formatTimestamp(obj.getLong("positionMs")),
+                            ),
+                            createdAtMs = obj.optLong(
+                                "createdAtMs",
+                                0L,
+                            ),
+                        ),
+                    )
+                }
+            }.sortedBy { it.positionMs }
+        }.getOrDefault(emptyList())
+    }
+
+    fun add(
+        context: Context,
+        mediaKey: String,
+        positionMs: Long,
+        label: String,
+    ): VideoBookmark {
+        val existing = load(
+            context = context,
+            mediaKey = mediaKey,
+        )
+        val item = VideoBookmark(
+            id = UUID.randomUUID().toString(),
+            positionMs = positionMs,
+            label = label,
+            createdAtMs = System.currentTimeMillis(),
+        )
+        save(
+            context = context,
+            mediaKey = mediaKey,
+            items = (existing + item).sortedBy { it.positionMs },
+        )
+        return item
+    }
+
+    fun delete(
+        context: Context,
+        mediaKey: String,
+        id: String,
+    ) {
+        val updated = load(
+            context = context,
+            mediaKey = mediaKey,
+        ).filterNot { it.id == id }
+        save(
+            context = context,
+            mediaKey = mediaKey,
+            items = updated,
+        )
+    }
+
+    private fun save(
+        context: Context,
+        mediaKey: String,
+        items: List<VideoBookmark>,
+    ) {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(
+                JSONObject().apply {
+                    put(
+                        "id",
+                        item.id,
+                    )
+                    put(
+                        "positionMs",
+                        item.positionMs,
+                    )
+                    put(
+                        "label",
+                        item.label,
+                    )
+                    put(
+                        "createdAtMs",
+                        item.createdAtMs,
+                    )
+                },
+            )
+        }
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .putString(
+                mediaKey,
+                array.toString(),
+            )
+            .apply()
+    }
+}
+
+object SubtitleArabicNormalizer {
+    private const val PREFS_NAME = "moshaghel_prefs"
+    private const val KEY_ENABLED = "subtitle_rtl_normalize"
+    private const val RLE = "\u202B"
+    private const val PDF = "\u202C"
+    private const val RLM = "\u200F"
+    private val ARABIC_REGEX = Regex("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]")
+    private val DIRECTION_CONTROLS = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+
+    fun isEnabled(context: Context): Boolean = context
+        .getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+        .getBoolean(
+            KEY_ENABLED,
+            true,
+        )
+
+    fun setEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .putBoolean(
+                KEY_ENABLED,
+                enabled,
+            )
+            .apply()
+    }
+
+    fun normalizeCues(cues: List<Cue>?): List<Cue>? = cues?.map { cue ->
+        val rawText = cue.text?.toString() ?: return@map cue
+        val normalized = normalizeArabicCueText(rawText)
+        if (normalized == rawText) {
+            cue
+        } else {
+            cue.buildUpon()
+                .setText(normalized)
+                .build()
+        }
+    }
+
+    internal fun normalizeArabicCueText(input: String): String {
+        if (!ARABIC_REGEX.containsMatchIn(input)) return input
+        return input.split("\n").joinToString("\n") { line ->
+            if (!ARABIC_REGEX.containsMatchIn(line)) {
+                line
+            } else {
+                val cleaned = line.replace(
+                    DIRECTION_CONTROLS,
+                    "",
+                )
+                    .replace(
+                        '?',
+                        '؟',
+                    )
+                    .replace(
+                        ';',
+                        '؛',
+                    )
+                    .trim()
+                "$RLE$RLM$cleaned$RLM$PDF"
+            }
+        }
+    }
+}
+
+object CleanScreenshotHelper {
+    suspend fun captureAndSave(
+        context: Context,
+        surfaceHost: View?,
+    ): Result<Uri> {
+        val targetView = findVideoSurfaceView(surfaceHost)
+            ?: return Result.failure(IllegalStateException("Video surface unavailable"))
+
+        val bitmap = withContext(Dispatchers.Main) {
+            captureBitmap(targetView)
+        } ?: return Result.failure(IllegalStateException("Unable to capture video frame"))
+
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                saveBitmapToPictures(
+                    context = context,
+                    bitmap = bitmap,
+                )
+            }.also {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    private fun findVideoSurfaceView(root: View?): View? {
+        root ?: return null
+        if (root is SurfaceView || root is TextureView) return root
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                findVideoSurfaceView(root.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private suspend fun captureBitmap(view: View): Bitmap? {
+        if (view.width <= 0 || view.height <= 0) return null
+        if (view is TextureView) {
+            return view.bitmap
+        }
+        if (view is SurfaceView && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val bitmap = Bitmap.createBitmap(
+                view.width,
+                view.height,
+                Bitmap.Config.ARGB_8888,
+            )
+            return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                runCatching {
+                    PixelCopy.request(
+                        view,
+                        bitmap,
+                        { copyResult ->
+                            if (cont.isActive) {
+                                if (copyResult == PixelCopy.SUCCESS) {
+                                    cont.resumeWith(Result.success(bitmap))
+                                } else {
+                                    bitmap.recycle()
+                                    cont.resumeWith(Result.success(null))
+                                }
+                            }
+                        },
+                        Handler(Looper.getMainLooper()),
+                    )
+                }.onFailure {
+                    bitmap.recycle()
+                    if (cont.isActive) cont.resumeWith(Result.success(null))
+                }
+            }
+        }
+        return null
+    }
+
+    private fun saveBitmapToPictures(
+        context: Context,
+        bitmap: Bitmap,
+    ): Uri {
+        val timestamp = SimpleDateFormat(
+            "yyyyMMdd_HHmmss",
+            Locale.ROOT,
+        ).format(Date())
+        val fileName = "Moshaghel_$timestamp.png"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    fileName,
+                )
+                put(
+                    MediaStore.Images.Media.MIME_TYPE,
+                    "image/png",
+                )
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_PICTURES}/Moshaghel",
+                )
+                put(
+                    MediaStore.Images.Media.IS_PENDING,
+                    1,
+                )
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            ) ?: error("Failed to create MediaStore entry")
+
+            resolver.openOutputStream(uri)?.use { stream ->
+                bitmap.compress(
+                    Bitmap.CompressFormat.PNG,
+                    100,
+                    stream,
+                )
+            } ?: error("Failed to open output stream")
+
+            values.clear()
+            values.put(
+                MediaStore.Images.Media.IS_PENDING,
+                0,
+            )
+            resolver.update(
+                uri,
+                values,
+                null,
+                null,
+            )
+            return uri
+        } else {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "Moshaghel",
+            ).apply { mkdirs() }
+            val file = File(
+                dir,
+                fileName,
+            )
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(
+                    Bitmap.CompressFormat.PNG,
+                    100,
+                    stream,
+                )
+            }
+            return Uri.fromFile(file)
+        }
+    }
+
+    fun openScreenshot(
+        context: Context,
+        uri: Uri,
+    ) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(
+                uri,
+                "image/*",
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+}
+
+fun formatTimestamp(positionMs: Long): String {
+    val totalSeconds = max(
+        0L,
+        positionMs / 1000L,
+    )
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        String.format(
+            Locale.ROOT,
+            "%d:%02d:%02d",
+            hours,
+            minutes,
+            seconds,
+        )
+    } else {
+        String.format(
+            Locale.ROOT,
+            "%02d:%02d",
+            minutes,
+            seconds,
+        )
+    }
+}
+
+fun formatCountdown(remainingSeconds: Long): String = formatTimestamp(
+    max(
+        0L,
+        remainingSeconds,
+    ) * 1000L,
+)

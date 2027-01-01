@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,7 @@ import androidx.media3.common.util.UnstableApi
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.NextOutlinedTextField
 import dev.anilbeesetti.nextplayer.feature.player.extensions.getName
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools
 import dev.anilbeesetti.nextplayer.feature.player.state.SubtitleOptionsEvent
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberSubtitleOptionsState
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberTracksState
@@ -118,6 +120,64 @@ fun BoxScope.SubtitleSelectorView(
                 onStep = subtitleOptionsState::stepDelay,
                 onStepFinished = subtitleOptionsState::finishDelayAdjustment,
             )
+            Spacer(modifier = Modifier.size(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    enabled = subtitleOptionsState.isTimingReady,
+                    onClick = {
+                        subtitleOptionsState.setDelay(
+                            delayMillis = subtitleOptionsState.delayMilliseconds - 100L,
+                        )
+                        subtitleOptionsState.finishDelayAdjustment()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.subtitle_delay_minus))
+                }
+                FilledTonalButton(
+                    enabled = subtitleOptionsState.isTimingReady &&
+                        subtitleOptionsState.delayMilliseconds != 0L,
+                    onClick = {
+                        subtitleOptionsState.setDelay(delayMillis = 0L)
+                        subtitleOptionsState.finishDelayAdjustment()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.subtitle_delay_reset))
+                }
+                FilledTonalButton(
+                    enabled = subtitleOptionsState.isTimingReady,
+                    onClick = {
+                        subtitleOptionsState.setDelay(
+                            delayMillis = subtitleOptionsState.delayMilliseconds + 100L,
+                        )
+                        subtitleOptionsState.finishDelayAdjustment()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.subtitle_delay_plus))
+                }
+            }
+            LocalPlayerTools.current?.let { tools ->
+                Spacer(modifier = Modifier.size(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.subtitle_rtl_normalize),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = tools.normalizeArabicSubtitles,
+                        onCheckedChange = tools::setSubtitleRtlNormalization,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.size(16.dp))
             SpeedInput(
                 value = subtitleOptionsState.speedMultiplier,

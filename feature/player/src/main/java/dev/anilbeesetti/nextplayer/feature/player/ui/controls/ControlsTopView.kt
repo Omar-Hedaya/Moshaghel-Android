@@ -49,6 +49,10 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.buttons.PlayerButton
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.model.labelRes
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.SleepTimerMode
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.formatCountdown
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.formatTimestamp
 import dev.anilbeesetti.nextplayer.feature.player.ui.OverlayView
 
 @OptIn(UnstableApi::class)
@@ -103,6 +107,44 @@ fun ControlsTopView(
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                 )
+            }
+            LocalPlayerTools.current?.let { tools ->
+                val statusParts = buildList {
+                    when (val mode = tools.sleepTimerMode) {
+                        is SleepTimerMode.Countdown -> add(
+                            stringResource(
+                                R.string.sleep_timer_active,
+                                formatCountdown(mode.remainingSeconds),
+                            ),
+                        )
+
+                        SleepTimerMode.EndOfVideo -> add(
+                            stringResource(R.string.sleep_timer_end_short),
+                        )
+
+                        SleepTimerMode.Off -> Unit
+                    }
+                    if (tools.abLoopPoints.pointAMs != null) {
+                        val aText = tools.abLoopPoints.pointAMs?.let { formatTimestamp(it) }
+                            ?: "--:--"
+                        val bText = tools.abLoopPoints.pointBMs?.let { formatTimestamp(it) }
+                            ?: "--:--"
+                        add(
+                            stringResource(
+                                R.string.ab_loop_status,
+                                aText,
+                                bText,
+                            ),
+                        )
+                    }
+                }
+                if (statusParts.isNotEmpty()) {
+                    Text(
+                        text = statusParts.joinToString("  •  "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
 

@@ -37,6 +37,8 @@ import androidx.media3.ui.SubtitleView
 import dev.anilbeesetti.nextplayer.core.model.Font
 import dev.anilbeesetti.nextplayer.feature.player.buttons.PlayerButtonBlackAlpha
 import dev.anilbeesetti.nextplayer.feature.player.extensions.toTypeface
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.SubtitleArabicNormalizer
 import dev.anilbeesetti.nextplayer.feature.player.state.CuesState
 import dev.anilbeesetti.nextplayer.feature.player.state.SubtitlePositionState
 import java.nio.ByteBuffer
@@ -61,8 +63,14 @@ fun SubtitleView(
     LaunchedEffect(highlighted) {
         frozenCues = cuesState.currentCues?.cues.takeIf { highlighted }
     }
-    val displayedCues = frozenCues.takeIf { highlighted }
+    val rawCues = frozenCues.takeIf { highlighted }
         ?: cuesState.currentCues?.cues
+    val playerTools = LocalPlayerTools.current
+    val displayedCues = if (playerTools?.normalizeArabicSubtitles == true) {
+        remember(rawCues) { SubtitleArabicNormalizer.normalizeCues(rawCues) }
+    } else {
+        rawCues
+    }
     val shouldMeasureBounds by rememberUpdatedState(
         canReposition && !isInPictureInPictureMode && !displayedCues.isNullOrEmpty(),
     )

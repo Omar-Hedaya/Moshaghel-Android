@@ -39,6 +39,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.InputMode
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BrightnessLow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
@@ -53,7 +61,11 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.requestFocusUntilLanded
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.ActiveToolDialog
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.CleanScreenshotHelper
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools
 import dev.anilbeesetti.nextplayer.feature.player.ui.controls.PlayerTopAction
+import kotlinx.coroutines.launch
 
 @Composable
 fun BoxScope.MoreOptionsView(
@@ -205,6 +217,67 @@ private fun MoreOptionsButtons(
                     painter = rememberVectorPainter(NextIcons.Info),
                     onClick = onInfo,
                 )
+            }
+            val playerTools = LocalPlayerTools.current
+            if (playerTools != null) {
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                item(key = R.string.sleep_timer) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.sleep_timer),
+                        painter = rememberVectorPainter(NextIcons.Timer),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SLEEP_TIMER },
+                    )
+                }
+                item(key = R.string.ab_loop) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.ab_loop),
+                        painter = rememberVectorPainter(Icons.Rounded.Repeat),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.AB_LOOP },
+                    )
+                }
+                item(key = R.string.bookmarks) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.bookmarks),
+                        painter = rememberVectorPainter(Icons.Rounded.Bookmark),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.BOOKMARKS },
+                    )
+                }
+                item(key = R.string.clean_screenshot) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.clean_screenshot),
+                        painter = rememberVectorPainter(Icons.Rounded.Screenshot),
+                        onClick = {
+                            scope.launch {
+                                val result = CleanScreenshotHelper.captureAndSave(
+                                    context = context,
+                                    surfaceHost = playerTools.getVideoSurface(),
+                                )
+                                result.onSuccess { uri ->
+                                    playerTools.lastScreenshotUri = uri
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.screenshot_saved),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.screenshot_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        },
+                    )
+                }
+                item(key = R.string.audio_only_dim_mode) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.audio_only_dim_mode),
+                        painter = rememberVectorPainter(Icons.Rounded.BrightnessLow),
+                        onClick = { playerTools.isAudioOnlyDimActive = true },
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

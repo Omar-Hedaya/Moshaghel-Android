@@ -8,12 +8,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -24,11 +27,24 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.model.playbackDynamicRangeLabel
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.AbLoopDialog
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.AbLoopPoints
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.ActiveToolDialog
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioOnlyDimOverlay
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.BookmarksDialog
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.CleanScreenshotHelper
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.PlayerToolsController
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.ScreenshotPreviewBanner
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.SleepTimerDialog
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.SleepTimerMode
+import dev.anilbeesetti.nextplayer.feature.player.moshaghel.formatTimestamp
 import dev.anilbeesetti.nextplayer.feature.player.state.ControlsVisibilityState
 import dev.anilbeesetti.nextplayer.feature.player.state.PlayerOrientationEffect
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberBrightnessState
@@ -50,6 +66,7 @@ import dev.anilbeesetti.nextplayer.feature.player.ui.SubtitleConfiguration
 import dev.anilbeesetti.nextplayer.feature.player.ui.preview.rememberPreviewPlayer
 import dev.anilbeesetti.nextplayer.feature.player.utils.PlayerApi
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
 val LocalUseMaterialYouControls = compositionLocalOf { false }
@@ -199,6 +216,93 @@ internal fun MediaPlayerContent(
         }
     }
 
+    val playerTools = remember(context) { PlayerToolsController(context) }
+    DisposableEffect(player) {
+        val currentKey = player.currentMediaItem?.localConfiguration?.uri?.toString()
+            ?: player.currentMediaItem?.mediaId
+        playerTools.updateMediaKey(currentKey)
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int,
+            ) {
+                if (playerTools.sleepTimerMode == SleepTimerMode.EndOfVideo) {
+                    player.pause()
+                    playerTools.sleepTimerMode = SleepTimerMode.Off
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.sleep_timer_expired),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                val newKey = mediaItem?.localConfiguration?.uri?.toString() ?: mediaItem?.mediaId
+                playerTools.updateMediaKey(newKey)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (
+                    playbackState == Player.STATE_ENDED &&
+                    playerTools.sleepTimerMode == SleepTimerMode.EndOfVideo
+                ) {
+                    player.pause()
+                    playerTools.sleepTimerMode = SleepTimerMode.Off
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.sleep_timer_expired),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(playerTools.sleepTimerMode) {
+        val mode = playerTools.sleepTimerMode
+        if (mode is SleepTimerMode.Countdown) {
+            if (mode.remainingSeconds <= 0L) {
+                player.pause()
+                playerTools.sleepTimerMode = SleepTimerMode.Off
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.sleep_timer_expired),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                delay(1_000L)
+                val current = playerTools.sleepTimerMode
+                if (current is SleepTimerMode.Countdown) {
+                    playerTools.sleepTimerMode = SleepTimerMode.Countdown(
+                        remainingSeconds = (current.remainingSeconds - 1L).coerceAtLeast(0L),
+                    )
+                }
+            }
+        }
+    }
+    LaunchedEffect(
+        player,
+        playerTools.abLoopPoints,
+    ) {
+        val points = playerTools.abLoopPoints
+        if (points.isActive) {
+            val pointA = points.pointAMs ?: return@LaunchedEffect
+            val pointB = points.pointBMs ?: return@LaunchedEffect
+            while (playerTools.abLoopPoints.isActive) {
+                if (player.isPlaying && player.currentPosition >= pointB) {
+                    player.seekTo(pointA)
+                }
+                delay(150L)
+            }
+        }
+    }
+    LaunchedEffect(playerTools.lastScreenshotUri) {
+        if (playerTools.lastScreenshotUri != null) {
+            delay(5_000L)
+            playerTools.lastScreenshotUri = null
+        }
+    }
+
+    CompositionLocalProvider(LocalPlayerTools provides playerTools) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (pictureInPictureState != null) {
             PlayerContentFrame(
@@ -281,6 +385,102 @@ internal fun MediaPlayerContent(
                 useMaterialYouControls = playerPreferences.useMaterialYouControls,
             )
         }
+        playerTools.lastScreenshotUri?.let { screenshotUri ->
+            ScreenshotPreviewBanner(
+                uri = screenshotUri,
+                onOpen = {
+                    CleanScreenshotHelper.openScreenshot(
+                        context = context,
+                        uri = screenshotUri,
+                    )
+                },
+                onDismiss = { playerTools.lastScreenshotUri = null },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        if (playerTools.isAudioOnlyDimActive) {
+            AudioOnlyDimOverlay(
+                title = player.mediaMetadata.title?.toString().orEmpty(),
+                isPlaying = player.isPlaying,
+                sleepTimerMode = playerTools.sleepTimerMode,
+                onTogglePlayPause = {
+                    if (player.isPlaying) player.pause() else player.play()
+                },
+                onDismiss = { playerTools.isAudioOnlyDimActive = false },
+            )
+        }
+    }
+
+    when (playerTools.activeDialog) {
+        ActiveToolDialog.SLEEP_TIMER -> {
+            SleepTimerDialog(
+                currentMode = playerTools.sleepTimerMode,
+                onSelectMinutes = { minutes ->
+                    playerTools.sleepTimerMode = SleepTimerMode.Countdown(
+                        remainingSeconds = minutes * 60L,
+                    )
+                },
+                onSelectEndOfVideo = {
+                    playerTools.sleepTimerMode = SleepTimerMode.EndOfVideo
+                },
+                onClear = {
+                    playerTools.sleepTimerMode = SleepTimerMode.Off
+                },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.AB_LOOP -> {
+            AbLoopDialog(
+                points = playerTools.abLoopPoints,
+                currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                onSetA = { pos ->
+                    playerTools.abLoopPoints = playerTools.abLoopPoints.withPointA(pos)
+                },
+                onSetB = { pos ->
+                    playerTools.abLoopPoints.withPointB(pos)?.let { updated ->
+                        playerTools.abLoopPoints = updated
+                    }
+                },
+                onClear = { playerTools.abLoopPoints = AbLoopPoints() },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.BOOKMARKS -> {
+            val defaultLabel = context.getString(R.string.bookmarks)
+            BookmarksDialog(
+                bookmarks = playerTools.bookmarks,
+                currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                onAddBookmark = {
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val saved = playerTools.addBookmark(
+                        positionMs = pos,
+                        defaultLabelPrefix = defaultLabel,
+                    )
+                    if (saved != null) {
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.bookmark_saved,
+                                formatTimestamp(pos),
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                onJumpToBookmark = { pos ->
+                    if (player.isCurrentMediaItemSeekable) {
+                        player.seekTo(pos)
+                    }
+                },
+                onDeleteBookmark = { id -> playerTools.deleteBookmark(id) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        null -> Unit
+    }
     }
 
     if (api?.suppressErrorMessage != true) {

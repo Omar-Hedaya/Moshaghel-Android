@@ -98,6 +98,16 @@ fun PlayerContentFrame(
             )
         } else if (videoVisible) {
             key(deviceInfo) {
+                val tools = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                    .LocalPlayerTools.current
+                val hostView = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.DisposableEffect(
+                    tools,
+                    hostView,
+                ) {
+                    tools?.attachVideoSurface(hostView)
+                    onDispose { tools?.attachVideoSurface(null) }
+                }
                 PlayerSurface(
                     player = player,
                     surfaceType = SURFACE_TYPE_SURFACE_VIEW,
