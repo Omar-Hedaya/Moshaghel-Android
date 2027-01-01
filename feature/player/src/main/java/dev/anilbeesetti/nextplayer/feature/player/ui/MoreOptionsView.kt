@@ -251,9 +251,18 @@ private fun MoreOptionsButtons(
                         painter = rememberVectorPainter(Icons.Rounded.Screenshot),
                         onClick = {
                             scope.launch {
+                                val title = player.mediaMetadata.title?.toString().orEmpty()
+                                val ts = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .formatTimestamp(player.currentPosition.coerceAtLeast(0L))
+                                val stamp = if (playerTools.stampScreenshot) {
+                                    "$title • $ts".trim(' ', '•')
+                                } else {
+                                    null
+                                }
                                 val result = CleanScreenshotHelper.captureAndSave(
                                     context = context,
                                     surfaceHost = playerTools.getVideoSurface(),
+                                    stampText = stamp,
                                 )
                                 result.onSuccess { uri ->
                                     playerTools.lastScreenshotUri = uri
@@ -354,6 +363,76 @@ private fun MoreOptionsButtons(
                         onClick = {
                             playerTools.isLectureModeActive = !playerTools.isLectureModeActive
                         },
+                    )
+                }
+                item(key = R.string.slow_mo_pitch) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.slow_mo_pitch),
+                        painter = rememberVectorPainter(NextIcons.Timer),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.SLOW_MO_PITCH },
+                    )
+                }
+                item(key = R.string.slide_snap) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.slide_snap),
+                        painter = rememberVectorPainter(Icons.Rounded.Screenshot),
+                        onClick = {
+                            scope.launch {
+                                val title = player.mediaMetadata.title?.toString().orEmpty()
+                                val ts = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .formatTimestamp(player.currentPosition.coerceAtLeast(0L))
+                                val result = CleanScreenshotHelper.captureAndSave(
+                                    context = context,
+                                    surfaceHost = playerTools.getVideoSurface(),
+                                    stampText = if (playerTools.stampScreenshot) {
+                                        "$title • $ts".trim(' ', '•')
+                                    } else {
+                                        null
+                                    },
+                                )
+                                result.onSuccess {
+                                    playerTools.incrementSlideSnap()
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.slide_snap_saved,
+                                            playerTools.slideSnapCount,
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.screenshot_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        },
+                    )
+                }
+                item(key = R.string.cross_file_jump) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.cross_file_jump),
+                        painter = rememberVectorPainter(NextIcons.Share),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.CROSS_FILE_JUMP },
+                    )
+                }
+                item(key = R.string.crop_zoom_memory) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.crop_zoom_memory),
+                        painter = rememberVectorPainter(NextIcons.Decoder),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.CROP_ZOOM },
+                    )
+                }
+                item(
+                    key = R.string.screenshot_stamp_toggle,
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    MoreOptionSwitch(
+                        label = stringResource(R.string.screenshot_stamp_toggle),
+                        checked = playerTools.stampScreenshot,
+                        onCheckedChange = playerTools::setScreenshotStamp,
                     )
                 }
             }

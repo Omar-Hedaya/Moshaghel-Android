@@ -7,6 +7,7 @@ import dev.anilbeesetti.nextplayer.core.model.Video
 enum class QuickFilter {
     ALL,
     IN_PROGRESS,
+    REVIEW_QUEUE,
     MKV,
     MP4,
     MIN_5M,
@@ -71,6 +72,7 @@ internal fun matchesQuickFilter(
             val pos = video.playbackPosition
             pos == null || (pos >= 0L && (video.duration <= 0L || pos < (video.duration * 0.95).toLong()))
         }
+        QuickFilter.REVIEW_QUEUE -> false
         QuickFilter.MKV -> nameExt == "mkv" ||
             pathExt == "mkv" ||
             format == "video/x-matroska" ||
@@ -85,6 +87,76 @@ internal fun matchesQuickFilter(
         QuickFilter.MIN_15M -> video.duration >= 15L * 60L * 1000L
         QuickFilter.MIN_30M -> video.duration >= 30L * 60L * 1000L
     }
+}
+
+object ReviewQueueStore {
+    private const val PREFS_NAME = "moshaghel_review_queue"
+    private const val KEY_URIS = "review_uris"
+
+    fun load(context: Context): Set<String> = context
+        .getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+        .getStringSet(
+            KEY_URIS,
+            emptySet(),
+        )
+        ?.toSet()
+        .orEmpty()
+
+    fun toggle(
+        context: Context,
+        videoUri: String,
+    ): Set<String> {
+        val updated = load(context).toMutableSet()
+        if (!updated.add(videoUri)) {
+            updated.remove(videoUri)
+        }
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .putStringSet(
+                KEY_URIS,
+                updated,
+            )
+            .apply()
+        return updated
+    }
+}
+
+private val DOWNLOAD_TAG_REGEX = Regex(
+    """(?i)\b(480p|720p|1080p|2160p|4k|x264|x265|h264|h265|hevc|av1|aac|ac3|web[\s._-]?dl|bluray|hdrip|yify|rarbg|remux|10bit)\b""",
+)
+private val TRAILING_HASH_REGEX = Regex("""\s*[\[\(]?[0-9a-fA-F]{8,}[\]\)]?\s*$""")
+
+internal fun cleanDisplayTitle(rawNameWithExt: String): String {
+    val withoutExt = rawNameWithExt.substringBeforeLast('.')
+    val cleaned = withoutExt
+        .replace(
+            Regex("""\[[^\]]*\]"""),
+            " ",
+        )
+        .replace(
+            DOWNLOAD_TAG_REGEX,
+            " ",
+        )
+        .replace(
+            TRAILING_HASH_REGEX,
+            "",
+        )
+        .replace(
+            Regex("""[._]+"""),
+            " ",
+        )
+        .replace(
+            Regex("""\s+"""),
+            " ",
+        )
+        .trim(' ', '-', '_')
+    return cleaned.ifBlank { withoutExt }
 }
 
 internal fun applyQuickFiltersAndFavorites(

@@ -84,6 +84,9 @@ enum class ActiveToolDialog {
     AUTO_SUBTITLES,
     SILENCE_SKIP,
     AUDIO_PROFILE,
+    SLOW_MO_PITCH,
+    CROSS_FILE_JUMP,
+    CROP_ZOOM,
 }
 
 @Stable
@@ -101,6 +104,12 @@ class PlayerToolsController(
     var isLectureModeActive by mutableStateOf(false)
     var scrubPreviewPositionMs by mutableStateOf<Long?>(null)
     var resourceHintDismissed by mutableStateOf(false)
+    var lowBatteryHintDismissed by mutableStateOf(false)
+    var stampScreenshot by mutableStateOf(
+        CleanScreenshotHelper.isStampEnabled(appContext),
+    )
+    var cropZoomFrame by mutableStateOf(CropZoomFrame())
+    var slideSnapCount by mutableStateOf(0)
     var silenceSkipSettings by mutableStateOf(SilenceSkipStore.load(appContext))
     var audioProfile by mutableStateOf(MediaAudioProfile())
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
@@ -128,6 +137,7 @@ class PlayerToolsController(
         currentMediaUri = mediaKey?.let { runCatching { Uri.parse(it) }.getOrNull() }
         introSkippedForCurrentMedia = false
         resourceHintDismissed = false
+        lowBatteryHintDismissed = false
         scrubPreviewPositionMs = null
         abLoopPoints = AbLoopPoints()
         currentFolderKey = mediaKey?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
@@ -136,6 +146,22 @@ class PlayerToolsController(
             context = appContext,
             folderKey = currentFolderKey,
         )
+        cropZoomFrame = if (mediaKey.isNullOrBlank()) {
+            CropZoomFrame()
+        } else {
+            CropZoomMemoryStore.load(
+                context = appContext,
+                mediaKey = mediaKey,
+            )
+        }
+        slideSnapCount = if (mediaKey.isNullOrBlank()) {
+            0
+        } else {
+            LectureSlideSnapHelper.getSnapCount(
+                context = appContext,
+                mediaKey = mediaKey,
+            )
+        }
         audioProfile = if (mediaKey.isNullOrBlank()) {
             MediaAudioProfile()
         } else {
@@ -152,6 +178,32 @@ class PlayerToolsController(
                 mediaKey = mediaKey,
             )
         }
+    }
+
+    fun setScreenshotStamp(enabled: Boolean) {
+        stampScreenshot = enabled
+        CleanScreenshotHelper.setStampEnabled(
+            context = appContext,
+            enabled = enabled,
+        )
+    }
+
+    fun saveCropZoom(frame: CropZoomFrame) {
+        cropZoomFrame = frame
+        val key = currentMediaKey ?: return
+        CropZoomMemoryStore.save(
+            context = appContext,
+            mediaKey = key,
+            frame = frame,
+        )
+    }
+
+    fun incrementSlideSnap() {
+        val key = currentMediaKey ?: return
+        slideSnapCount = LectureSlideSnapHelper.incrementSnapCount(
+            context = appContext,
+            mediaKey = key,
+        )
     }
 
     fun saveSilenceSkip(settings: SilenceSkipSettings) {
@@ -476,9 +528,39 @@ object SubtitleArabicNormalizer {
 }
 
 object CleanScreenshotHelper {
+    private const val PREFS_NAME = "moshaghel_prefs"
+    private const val KEY_STAMP = "screenshot_stamp_enabled"
+
+    fun isStampEnabled(context: Context): Boolean = context
+        .getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+        .getBoolean(
+            KEY_STAMP,
+            false,
+        )
+
+    fun setStampEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+            .edit()
+            .putBoolean(
+                KEY_STAMP,
+                enabled,
+            )
+            .apply()
+    }
+
     suspend fun captureAndSave(
         context: Context,
         surfaceHost: View?,
+        stampText: String? = null,
     ): Result<Uri> {
         val targetView = findVideoSurfaceView(surfaceHost)
             ?: return Result.failure(IllegalStateException("Video surface unavailable"))
@@ -489,14 +571,78 @@ object CleanScreenshotHelper {
 
         return withContext(Dispatchers.IO) {
             runCatching {
-                saveBitmapToPictures(
-                    context = context,
-                    bitmap = bitmap,
-                )
+                val finalBitmap = if (!stampText.isNullOrBlank()) {
+                    drawWatermark(
+                        source = bitmap,
+                        text = stampText,
+                    )
+                } else {
+                    bitmap
+                }
+                try {
+                    saveBitmapToPictures(
+                        context = context,
+                        bitmap = finalBitmap,
+                    )
+                } finally {
+                    if (finalBitmap !== bitmap) finalBitmap.recycle()
+                }
             }.also {
                 bitmap.recycle()
             }
         }
+    }
+
+    private fun drawWatermark(
+        source: Bitmap,
+        text: String,
+    ): Bitmap {
+        val copy = source.copy(
+            Bitmap.Config.ARGB_8888,
+            true,
+        )
+        val canvas = android.graphics.Canvas(copy)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = (copy.height * 0.032f).coerceIn(
+                18f,
+                42f,
+            )
+            setShadowLayer(
+                4f,
+                1f,
+                1f,
+                android.graphics.Color.BLACK,
+            )
+        }
+        val textWidth = paint.measureText(text)
+        val pad = paint.textSize * 0.7f
+        val x = (copy.width - textWidth - pad).coerceAtLeast(pad)
+        val y = (copy.height - pad).coerceAtLeast(paint.textSize)
+        val bgPaint = android.graphics.Paint().apply {
+            color = android.graphics.Color.argb(
+                128,
+                0,
+                0,
+                0,
+            )
+        }
+        canvas.drawRoundRect(
+            x - pad * 0.4f,
+            y - paint.textSize * 1.1f,
+            x + textWidth + pad * 0.4f,
+            y + pad * 0.35f,
+            8f,
+            8f,
+            bgPaint,
+        )
+        canvas.drawText(
+            text,
+            x,
+            y,
+            paint,
+        )
+        return copy
     }
 
     private fun findVideoSurfaceView(root: View?): View? {

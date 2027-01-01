@@ -74,4 +74,13 @@ class LibraryQuickFilterTest {
         assertFalse(matchesQuickFilter(mp4, QuickFilter.MKV))
         assertTrue(matchesQuickFilter(mp4, QuickFilter.MP4))
     }
+
+    @Test
+    fun cleanDisplayTitleStripsNoisyTagsAndHashes() {
+        val cleaned = cleanDisplayTitle("[Course] CS101_Lecture_02.1080p.x264.WEB-DL [ABCD1234].mkv")
+        assertTrue(cleaned.contains("CS101 Lecture 02"))
+        assertFalse(cleaned.contains("1080p"))
+        assertFalse(cleaned.contains("x264"))
+        assertFalse(cleaned.contains("ABCD1234"))
+    }
 }

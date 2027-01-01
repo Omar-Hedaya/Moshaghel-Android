@@ -836,4 +836,23 @@
     <string name="filter_in_progress">غير مكتمل</string>
     <string name="resource_hint_sw_decoder">المُفكّك البرمجي نشط — استهلاك أعلى للبطارية والحرارة</string>
     <string name="resource_hint_large_file">ملف كبير — يُفضّل المُفكّك العتادي لتوفير البطارية</string>
+    <string name="slow_mo_pitch">تبطيء مع حفظ النبرة</string>
+    <string name="slow_mo_pitch_desc">تبطيء سرعة التشغيل مع الحفاظ على نبرة الصوت طبيعية.</string>
+    <string name="slide_snap">التقاط شريحة</string>
+    <string name="slide_snap_saved">تم حفظ الشريحة (رقم %1$d)</string>
+    <string name="cross_file_jump">انتقال لنسخة بديلة</string>
+    <string name="cross_file_jump_empty">لم يُعثر على نسخة بديلة مطابقة في هذا المجلد.</string>
+    <string name="crop_zoom_memory">ذاكرة القص والتكبير</string>
+    <string name="crop_zoom_scale">التكبير: %1$d%%</string>
+    <string name="crop_zoom_pan_x">إزاحة أفقية: %1$d%%</string>
+    <string name="crop_zoom_pan_y">إزاحة رأسية: %1$d%%</string>
+    <string name="low_battery_guard">البطارية منخفضة (%1$d%%) — صِل الشاحن لتجنّب انقطاع التشغيل</string>
+    <string name="review_queue">قائمة المراجعة</string>
+    <string name="screenshot_stamp_toggle">إضافة العنوان والوقت على لقطة الشاشة</string>
+    <string name="cache_breakdown_title">تفصيل الذاكرة المؤقتة</string>
+    <string name="cache_breakdown_desc">عرض ومسح الصور المصغرة والترجمات والتحديثات والنماذج بشكل انتقائي</string>
+    <string name="cache_cat_thumbnails">الصور المصغرة</string>
+    <string name="cache_cat_subtitles">الترجمات المولّدة والصوت المؤقت</string>
+    <string name="cache_cat_updates">التحديثات المحمّلة</string>
+    <string name="cache_cat_models">نماذج التعرف الصوتي</string>
 </resources>

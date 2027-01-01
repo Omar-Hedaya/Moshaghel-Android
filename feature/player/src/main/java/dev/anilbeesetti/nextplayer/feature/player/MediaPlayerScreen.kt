@@ -500,6 +500,12 @@ internal fun MediaPlayerContent(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+        if (!playerTools.lowBatteryHintDismissed && !playerTools.isAudioOnlyDimActive) {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.LowBatteryGuardBanner(
+                onDismiss = { playerTools.lowBatteryHintDismissed = true },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
         androidx.compose.runtime.LaunchedEffect(
             playerTools.audioProfile,
             playerTools.currentMediaUri,
@@ -661,6 +667,29 @@ internal fun MediaPlayerContent(
             dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioProfileDialog(
                 initialProfile = playerTools.audioProfile,
                 onSave = { updated -> playerTools.saveAudioProfile(updated) },
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.SLOW_MO_PITCH -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.SlowMoPitchDialog(
+                player = player,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.CROSS_FILE_JUMP -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.CrossFileJumpDialog(
+                player = player,
+                currentUri = playerTools.currentMediaUri,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.CROP_ZOOM -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.CropZoomDialog(
+                initialFrame = playerTools.cropZoomFrame,
+                onSave = { updated -> playerTools.saveCropZoom(updated) },
                 onDismiss = { playerTools.activeDialog = null },
             )
         }

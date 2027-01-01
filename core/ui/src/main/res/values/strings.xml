@@ -815,4 +815,23 @@
     <string name="filter_in_progress">Unfinished</string>
     <string name="resource_hint_sw_decoder">Software decoder active — higher battery &amp; heat usage</string>
     <string name="resource_hint_large_file">Large file — consider hardware decoding for battery life</string>
+    <string name="slow_mo_pitch">Pitch-preserving slow-mo</string>
+    <string name="slow_mo_pitch_desc">Slow playback speed while keeping vocal pitch natural.</string>
+    <string name="slide_snap">Slide snap</string>
+    <string name="slide_snap_saved">Slide saved (#%1$d)</string>
+    <string name="cross_file_jump">Jump to alternate version</string>
+    <string name="cross_file_jump_empty">No matching alternate video file found in this folder.</string>
+    <string name="crop_zoom_memory">Crop &amp; zoom memory</string>
+    <string name="crop_zoom_scale">Zoom: %1$d%%</string>
+    <string name="crop_zoom_pan_x">Horizontal pan: %1$d%%</string>
+    <string name="crop_zoom_pan_y">Vertical pan: %1$d%%</string>
+    <string name="low_battery_guard">Low battery (%1$d%%) — connect a charger to avoid interruption</string>
+    <string name="review_queue">Review queue</string>
+    <string name="screenshot_stamp_toggle">Watermark screenshots with title &amp; time</string>
+    <string name="cache_breakdown_title">Selective cache breakdown</string>
+    <string name="cache_breakdown_desc">Inspect and clear thumbnails, subtitles, updates, and speech models</string>
+    <string name="cache_cat_thumbnails">Thumbnails</string>
+    <string name="cache_cat_subtitles">Generated subtitles &amp; audio</string>
+    <string name="cache_cat_updates">Downloaded updates</string>
+    <string name="cache_cat_models">Offline speech models</string>
 </resources>

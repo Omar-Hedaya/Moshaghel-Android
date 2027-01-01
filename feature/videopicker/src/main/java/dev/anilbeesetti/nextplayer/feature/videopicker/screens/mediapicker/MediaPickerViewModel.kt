@@ -210,11 +210,21 @@ class MediaPickerViewModel(
             currentState.copy(mediaDataState = DataState.Loading)
         }
         val videoFilter = activeFilterFlow.map { filter ->
+            val reviewUris = if (filter == QuickFilter.REVIEW_QUEUE) {
+                dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.ReviewQueueStore
+                    .load(context)
+            } else {
+                emptySet()
+            }
             { video: Video ->
-                matchesQuickFilter(
-                    video = video,
-                    filter = filter,
-                )
+                if (filter == QuickFilter.REVIEW_QUEUE) {
+                    video.uriString in reviewUris
+                } else {
+                    matchesQuickFilter(
+                        video = video,
+                        filter = filter,
+                    )
+                }
             }
         }
         mediaCollectJob = viewModelScope.launch {

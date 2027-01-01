@@ -427,6 +427,8 @@ internal fun MediaPickerScreenContent(
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                             .QuickFilter.IN_PROGRESS to R.string.filter_in_progress,
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .QuickFilter.REVIEW_QUEUE to R.string.review_queue,
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                             .QuickFilter.MIN_5M to R.string.filter_5m,
                                         dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
                                             .QuickFilter.MIN_15M to R.string.filter_15m,

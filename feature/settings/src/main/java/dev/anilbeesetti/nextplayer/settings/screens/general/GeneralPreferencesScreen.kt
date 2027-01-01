@@ -244,6 +244,19 @@ private fun GeneralPreferencesScreenContent(
                         )
                     },
                 )
+                var showCacheBreakdown by remember { mutableStateOf(false) }
+                ClickablePreferenceItem(
+                    title = stringResource(R.string.cache_breakdown_title),
+                    description = stringResource(R.string.cache_breakdown_desc),
+                    icon = NextIcons.Delete,
+                    enabled = !state.isBusy,
+                    onClick = { showCacheBreakdown = true },
+                )
+                if (showCacheBreakdown) {
+                    dev.anilbeesetti.nextplayer.settings.backup.CacheBreakdownDialog(
+                        onDismiss = { showCacheBreakdown = false },
+                    )
+                }
                 ClickablePreferenceItem(
                     title = stringResource(R.string.reset_settings),
                     description = stringResource(R.string.reset_settings_description),
