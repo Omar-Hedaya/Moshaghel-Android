@@ -1003,4 +1003,16 @@
     <string name="capture_optimize_share">Optimize / compress for sharing</string>
     <string name="capture_optimize_running">Optimizing…</string>
     <string name="capture_optimize_failed">Could not optimize this video</string>
+    <string name="media_type_all">All</string>
+    <string name="media_type_video">Video</string>
+    <string name="media_type_audio">Audio</string>
+    <string name="media_type_images">Images</string>
+    <string name="media_audio_empty">No audio files found</string>
+    <string name="media_images_empty">No images found</string>
+    <string name="image_viewer_slideshow">Slideshow</string>
+    <string name="image_viewer_slideshow_interval">Slide interval</string>
+    <string name="image_viewer_slideshow_running">Slideshow running (%1$ds)</string>
+    <string name="image_viewer_info">Image info</string>
+    <string name="image_viewer_dimensions">Dimensions: %1$d × %2$d</string>
+    <string name="image_viewer_size">Size: %1$s</string>
 </resources>

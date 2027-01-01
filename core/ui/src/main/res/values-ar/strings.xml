@@ -1024,4 +1024,16 @@
     <string name="capture_optimize_share">تحسين / ضغط للمشاركة</string>
     <string name="capture_optimize_running">جارٍ التحسين…</string>
     <string name="capture_optimize_failed">تعذّر تحسين هذا الفيديو</string>
+    <string name="media_type_all">الكل</string>
+    <string name="media_type_video">فيديو</string>
+    <string name="media_type_audio">صوت</string>
+    <string name="media_type_images">صور</string>
+    <string name="media_audio_empty">لا توجد ملفات صوتية</string>
+    <string name="media_images_empty">لا توجد صور</string>
+    <string name="image_viewer_slideshow">عرض شرائح</string>
+    <string name="image_viewer_slideshow_interval">المدة بين الصور</string>
+    <string name="image_viewer_slideshow_running">عرض الشرائح قيد التشغيل (%1$d ث)</string>
+    <string name="image_viewer_info">معلومات الصورة</string>
+    <string name="image_viewer_dimensions">الأبعاد: %1$d × %2$d</string>
+    <string name="image_viewer_size">الحجم: %1$s</string>
 </resources>

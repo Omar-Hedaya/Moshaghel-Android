@@ -75,6 +75,10 @@ import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircula
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.MediaView
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.NoVideosFound
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.QuickSettingsDialog
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.AudioLibraryPane
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.ImageLibraryPane
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.MediaTypeFilter
+import dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel.MediaTypeFilterChipsRow
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.SelectionItem
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.rememberSelectionManager
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.toSelectedFolder
@@ -132,6 +136,7 @@ internal fun MediaPickerScreenContent(
     )
 
     var showQuickSettingsDialog by rememberSaveable { mutableStateOf(value = false) }
+    var selectedMediaType by rememberSaveable { mutableStateOf(value = MediaTypeFilter.ALL) }
     val mediaHolder = (state.mediaDataState as? DataState.Success)?.value
     val onFabClick = {
         val selectedItem = state.recentlyPlayedVideo?.toSelectedVideo()
@@ -280,16 +285,49 @@ internal fun MediaPickerScreenContent(
                 )
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            if (!permissionState.status.isGranted) {
-                PermissionMissingView(
-                    isGranted = permissionState.status.isGranted,
-                    showRationale = permissionState.status.shouldShowRationale,
-                    permission = permissionState.permission,
-                    launchPermissionRequest = { permissionState.launchPermissionRequest() },
-                ) {}
-                return@MediaSelectionScaffold
-            }
-            when (state.mediaDataState) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (state.folderName == null) {
+                    MediaTypeFilterChipsRow(
+                        selected = selectedMediaType,
+                        onSelect = { selectedMediaType = it },
+                    )
+                }
+                val panePadding = scaffoldPadding.copy(
+                    top = 0.dp,
+                    start = 0.dp,
+                    bottom = scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
+                )
+                when (selectedMediaType) {
+                    MediaTypeFilter.AUDIO -> {
+                        AudioLibraryPane(
+                            folderPath = null,
+                            contentPadding = panePadding,
+                            onPlayAudio = { uri ->
+                                onAction(MediaPickerAction.OnPlayVideo(uri = uri))
+                            },
+                        )
+                    }
+
+                    MediaTypeFilter.IMAGE -> {
+                        ImageLibraryPane(
+                            folderPath = null,
+                            contentPadding = panePadding,
+                        )
+                    }
+
+                    MediaTypeFilter.ALL, MediaTypeFilter.VIDEO -> {
+                        if (!permissionState.status.isGranted) {
+                            PermissionMissingView(
+                                isGranted = permissionState.status.isGranted,
+                                showRationale = permissionState.status.shouldShowRationale,
+                                permission = permissionState.permission,
+                                launchPermissionRequest = { permissionState.launchPermissionRequest() },
+                            ) {}
+                            return@Column
+                        }
+                        when (state.mediaDataState) {
                 is DataState.Error -> {
                 }
 
@@ -540,6 +578,9 @@ internal fun MediaPickerScreenContent(
                             isRefreshing = state.refreshing,
                             onRefresh = { onAction(MediaPickerAction.Refresh) },
                         ) { successContent() }
+                    }
+                            }
+                        }
                     }
                 }
             }
