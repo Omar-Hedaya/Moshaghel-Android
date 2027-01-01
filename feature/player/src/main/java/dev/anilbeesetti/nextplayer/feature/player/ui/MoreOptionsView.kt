@@ -432,6 +432,7 @@ private fun MoreOptionsButtons(
                     MoreOptionSwitch(
                         label = stringResource(R.string.screenshot_stamp_toggle),
                         checked = playerTools.stampScreenshot,
+                        enabled = true,
                         onCheckedChange = playerTools::setScreenshotStamp,
                     )
                 }
