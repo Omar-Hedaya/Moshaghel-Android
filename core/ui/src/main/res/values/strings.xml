@@ -851,4 +851,21 @@
     <string name="quick_return_point_label">Back to %1$s</string>
     <string name="folder_density_compact">Compact</string>
     <string name="folder_density_detailed">Detailed</string>
+    <string name="direct_share_target">Share to VeSec / LocalSend</string>
+    <string name="smart_capture_burst">Capture burst</string>
+    <string name="smart_capture_burst_saved">Captured %1$d frames</string>
+    <string name="quick_clip_trim">Trim A-B clip</string>
+    <string name="quick_clip_trim_need_ab">Set A and B loop points first</string>
+    <string name="quick_clip_trim_saved">Trimmed clip saved</string>
+    <string name="quick_clip_trim_failed">Unable to trim clip</string>
+    <string name="audio_only_export">Export audio</string>
+    <string name="audio_only_export_saved">Audio exported</string>
+    <string name="audio_only_export_failed">Unable to export audio</string>
+    <string name="dual_subtitle_title">Dual subtitles</string>
+    <string name="dual_subtitle_enable">Show two subtitle tracks</string>
+    <string name="dual_subtitle_primary_delay">Primary delay: %1$dms</string>
+    <string name="dual_subtitle_secondary_delay">Secondary delay: %1$dms</string>
+    <string name="study_sheet_export">Export study sheet</string>
+    <string name="playback_diagnostics">Diagnostics</string>
+    <string name="session_history_lock">Lock playback history</string>
 </resources>

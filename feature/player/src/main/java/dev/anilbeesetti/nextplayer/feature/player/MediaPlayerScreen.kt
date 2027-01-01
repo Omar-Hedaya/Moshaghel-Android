@@ -514,6 +514,20 @@ internal fun MediaPlayerContent(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+        if (playerTools.showDiagnosticsOverlay) {
+            val diagDecoder = when (state.decoderServiceState.videoMode) {
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HARDWARE -> "HW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.HW_PLUS -> "HW+"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG -> "SW"
+                dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.AUTO, null -> "AUTO"
+            }
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.PlaybackDiagnosticsOverlay(
+                player = player,
+                decoderLabel = diagDecoder,
+                onDismiss = { playerTools.showDiagnosticsOverlay = false },
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
         androidx.compose.runtime.LaunchedEffect(
             playerTools.audioProfile,
             playerTools.currentMediaUri,
@@ -713,6 +727,14 @@ internal fun MediaPlayerContent(
         ActiveToolDialog.SUB_LANG_STYLE -> {
             dev.anilbeesetti.nextplayer.feature.player.moshaghel.PerLanguageSubtitleDialog(
                 context = context,
+                onDismiss = { playerTools.activeDialog = null },
+            )
+        }
+
+        ActiveToolDialog.DUAL_SUBTITLE -> {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.DualSubtitleDialog(
+                state = playerTools.dualSubtitleState,
+                onSave = { updated -> playerTools.dualSubtitleState = updated },
                 onDismiss = { playerTools.activeDialog = null },
             )
         }

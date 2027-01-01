@@ -490,6 +490,153 @@ private fun MoreOptionsButtons(
                         )
                     }
                 }
+                item(key = R.string.direct_share_target) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.direct_share_target),
+                        painter = rememberVectorPainter(NextIcons.Share),
+                        onClick = {
+                            val uri = playerTools.currentMediaUri ?: return@MoreOptionButton
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel.DirectShareHelper
+                                .shareToTarget(
+                                    context = context,
+                                    uri = uri,
+                                )
+                        },
+                    )
+                }
+                item(key = R.string.smart_capture_burst) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.smart_capture_burst),
+                        painter = rememberVectorPainter(Icons.Rounded.Screenshot),
+                        onClick = {
+                            scope.launch {
+                                val frames = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .SmartCaptureBurstHelper.captureBurst(
+                                        context = context,
+                                        surfaceHost = playerTools.getVideoSurface(),
+                                    )
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.smart_capture_burst_saved,
+                                        frames.size,
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                    )
+                }
+                item(key = R.string.quick_clip_trim) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.quick_clip_trim),
+                        painter = rememberVectorPainter(Icons.Rounded.Repeat),
+                        onClick = {
+                            val uri = playerTools.currentMediaUri ?: return@MoreOptionButton
+                            val ab = playerTools.abLoopPoints
+                            if (!ab.isActive || ab.pointAMs == null || ab.pointBMs == null) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.quick_clip_trim_need_ab),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                return@MoreOptionButton
+                            }
+                            scope.launch {
+                                dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .QuickClipTrimHelper.trimSegment(
+                                        context = context,
+                                        mediaUri = uri,
+                                        startMs = ab.pointAMs,
+                                        endMs = ab.pointBMs,
+                                    ).onSuccess {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.quick_clip_trim_saved),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.quick_clip_trim_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                            }
+                        },
+                    )
+                }
+                item(key = R.string.audio_only_export) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.audio_only_export),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = {
+                            val uri = playerTools.currentMediaUri ?: return@MoreOptionButton
+                            scope.launch {
+                                dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .AudioOnlyExportHelper.exportAudio(
+                                        context = context,
+                                        mediaUri = uri,
+                                    ).onSuccess {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.audio_only_export_saved),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.audio_only_export_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                            }
+                        },
+                    )
+                }
+                item(key = R.string.dual_subtitle_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.dual_subtitle_title),
+                        painter = rememberVectorPainter(NextIcons.Subtitle),
+                        onClick = { playerTools.activeDialog = ActiveToolDialog.DUAL_SUBTITLE },
+                    )
+                }
+                item(key = R.string.study_sheet_export) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.study_sheet_export),
+                        painter = rememberVectorPainter(NextIcons.Share),
+                        onClick = {
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .StudySheetExportHelper.shareMarkdown(
+                                    context = context,
+                                    title = player.mediaMetadata.title?.toString().orEmpty(),
+                                    bookmarks = playerTools.bookmarks,
+                                    abLoopPoints = playerTools.abLoopPoints,
+                                )
+                        },
+                    )
+                }
+                item(key = R.string.playback_diagnostics) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.playback_diagnostics),
+                        painter = rememberVectorPainter(NextIcons.Decoder),
+                        onClick = {
+                            playerTools.showDiagnosticsOverlay =
+                                !playerTools.showDiagnosticsOverlay
+                        },
+                    )
+                }
+                item(
+                    key = R.string.session_history_lock,
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    MoreOptionSwitch(
+                        label = stringResource(R.string.session_history_lock),
+                        checked = playerTools.isHistoryLocked,
+                        enabled = true,
+                        onCheckedChange = playerTools::setHistoryLocked,
+                    )
+                }
             }
             if (onHdrEnabledChange != null) {
                 item(

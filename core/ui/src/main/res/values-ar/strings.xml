@@ -872,4 +872,21 @@
     <string name="quick_return_point_label">العودة إلى %1$s</string>
     <string name="folder_density_compact">مضغوط</string>
     <string name="folder_density_detailed">مفصّل</string>
+    <string name="direct_share_target">مشاركة إلى VeSec / LocalSend</string>
+    <string name="smart_capture_burst">التقاط متتابع</string>
+    <string name="smart_capture_burst_saved">تم التقاط %1$d لقطات</string>
+    <string name="quick_clip_trim">قص مقطع A-B</string>
+    <string name="quick_clip_trim_need_ab">حدّد نقطتَي A و B أولًا</string>
+    <string name="quick_clip_trim_saved">تم حفظ المقطع المقصوص</string>
+    <string name="quick_clip_trim_failed">تعذّر قص المقطع</string>
+    <string name="audio_only_export">تصدير الصوت</string>
+    <string name="audio_only_export_saved">تم تصدير الصوت</string>
+    <string name="audio_only_export_failed">تعذّر تصدير الصوت</string>
+    <string name="dual_subtitle_title">ترجمة مزدوجة</string>
+    <string name="dual_subtitle_enable">عرض مسارَي ترجمة معًا</string>
+    <string name="dual_subtitle_primary_delay">تأخير الأساسية: %1$d مللي ثانية</string>
+    <string name="dual_subtitle_secondary_delay">تأخير الثانوية: %1$d مللي ثانية</string>
+    <string name="study_sheet_export">تصدير ملخص الدراسة</string>
+    <string name="playback_diagnostics">التشخيص</string>
+    <string name="session_history_lock">قفل سجل المشاهدة</string>
 </resources>

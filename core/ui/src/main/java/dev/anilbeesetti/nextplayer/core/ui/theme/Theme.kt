@@ -257,6 +257,10 @@ fun NextPlayerTheme(
                 ).copy(
                     background = backgroundPureBlack,
                     surface = surfacePureBlack,
+                    surfaceVariant = surfaceVariantPureBlack,
+                    outline = outlinePureBlack,
+                    outlineVariant = outlineVariantPureBlack,
+                    scrim = scrimPureBlack,
                     surfaceDim = surfaceDimPureBlack,
                     surfaceBright = surfaceBrightPureBlack,
                     surfaceContainerLowest = surfaceContainerLowestPureBlack,
@@ -275,6 +279,10 @@ fun NextPlayerTheme(
         darkTheme && highContrastDarkTheme -> darkScheme.copy(
             background = backgroundPureBlack,
             surface = surfacePureBlack,
+            surfaceVariant = surfaceVariantPureBlack,
+            outline = outlinePureBlack,
+            outlineVariant = outlineVariantPureBlack,
+            scrim = scrimPureBlack,
             surfaceDim = surfaceDimPureBlack,
             surfaceBright = surfaceBrightPureBlack,
             surfaceContainerLowest = surfaceContainerLowestPureBlack,

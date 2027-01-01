@@ -89,6 +89,7 @@ enum class ActiveToolDialog {
     CROP_ZOOM,
     BACKGROUND_AUDIO,
     SUB_LANG_STYLE,
+    DUAL_SUBTITLE,
 }
 
 @Stable
@@ -104,6 +105,9 @@ class PlayerToolsController(
     var isAudioOnlyDimActive by mutableStateOf(false)
     var isSmartLockActive by mutableStateOf(false)
     var isLectureModeActive by mutableStateOf(false)
+    var showDiagnosticsOverlay by mutableStateOf(false)
+    var dualSubtitleState by mutableStateOf(DualSubtitleState())
+    var isHistoryLocked by mutableStateOf(SessionHistoryLockStore.isHistoryLocked(appContext))
     var scrubPreviewPositionMs by mutableStateOf<Long?>(null)
     var lastPreSeekPositionMs by mutableStateOf<Long?>(null)
     var subtitlesQuickHidden by mutableStateOf(false)
@@ -194,6 +198,14 @@ class PlayerToolsController(
         BackgroundAudioStore.save(
             context = appContext,
             settings = settings,
+        )
+    }
+
+    fun setHistoryLocked(locked: Boolean) {
+        isHistoryLocked = locked
+        SessionHistoryLockStore.setHistoryLocked(
+            context = appContext,
+            locked = locked,
         )
     }
 
