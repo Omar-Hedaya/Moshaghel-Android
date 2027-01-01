@@ -155,7 +155,7 @@ class CrashActivity : ComponentActivity() {
         withContext(Dispatchers.IO) {
             val file = File(
                 cacheDir,
-                "next_player_logs.txt",
+                "moshaghel_logs.txt",
             ).also {
                 if (it.exists()) it.delete()
                 it.createNewFile()

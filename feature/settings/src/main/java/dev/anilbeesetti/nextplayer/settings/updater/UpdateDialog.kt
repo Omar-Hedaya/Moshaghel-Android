@@ -41,7 +41,9 @@ fun UpdateAvailableDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var dialogState by remember(update) { mutableStateOf<UpdateDialogState>(UpdateDialogState.Idle) }
+    var dialogState by remember(update) {
+        mutableStateOf<UpdateDialogState>(UpdateDialogState.Idle)
+    }
 
     fun launchInstaller(apkFile: File) {
         if (!GitHubAppUpdater.canRequestPackageInstalls(context)) {
@@ -53,12 +55,18 @@ fun UpdateAvailableDialog(
             GitHubAppUpdater.openInstallPermissionSettings(context)
             return
         }
-        GitHubAppUpdater.installApk(context = context, apkFile = apkFile)
+        GitHubAppUpdater.installApk(
+            context = context,
+            apkFile = apkFile,
+        )
     }
 
     fun startDownload() {
         dialogState = UpdateDialogState.Downloading(
-            progress = DownloadProgress(bytesDownloaded = 0L, totalBytes = update.apkAsset.size),
+            progress = DownloadProgress(
+                bytesDownloaded = 0L,
+                totalBytes = update.apkAsset.size,
+            ),
         )
         scope.launch {
             val result = GitHubAppUpdater.downloadApk(
@@ -115,9 +123,15 @@ fun UpdateAvailableDialog(
                     is UpdateDialogState.Downloading -> {
                         val fraction = state.progress.fraction
                         if (fraction != null) {
-                            val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                            val percent = (fraction * 100).toInt().coerceIn(
+                                0,
+                                100,
+                            )
                             Text(
-                                text = stringResource(id = R.string.downloading_update, percent),
+                                text = stringResource(
+                                    id = R.string.downloading_update,
+                                    percent,
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                             )
                             LinearProgressIndicator(
@@ -126,7 +140,9 @@ fun UpdateAvailableDialog(
                             )
                         } else {
                             Text(
-                                text = stringResource(id = R.string.downloading_update_indeterminate),
+                                text = stringResource(
+                                    id = R.string.downloading_update_indeterminate,
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                             )
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -164,7 +180,10 @@ fun UpdateAvailableDialog(
                 }
 
                 is UpdateDialogState.Downloading -> {
-                    Button(onClick = {}, enabled = false) {
+                    Button(
+                        onClick = {},
+                        enabled = false,
+                    ) {
                         Text(text = stringResource(id = R.string.download_and_install))
                     }
                 }

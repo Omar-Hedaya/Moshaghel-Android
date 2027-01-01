@@ -187,7 +187,7 @@ private fun GeneralPreferencesScreenContent(
                             "yyyyMMdd-HHmmss-SSS",
                             Locale.ROOT,
                         ).format(Date())
-                        exportDocument.launch("nextplayer-settings-$timestamp.json")
+                        exportDocument.launch("moshaghel-settings-$timestamp.json")
                     },
                 )
 

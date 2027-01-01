@@ -156,7 +156,10 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                             is UpdateCheckResult.UpToDate -> {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.up_to_date, currentVersion),
+                                    context.getString(
+                                        R.string.up_to_date,
+                                        currentVersion,
+                                    ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }

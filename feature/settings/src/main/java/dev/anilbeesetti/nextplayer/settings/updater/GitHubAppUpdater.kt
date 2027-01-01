@@ -59,7 +59,10 @@ data class DownloadProgress(
 ) {
     val fraction: Float?
         get() = if (totalBytes > 0L) {
-            (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(
+                0f,
+                1f,
+            )
         } else {
             null
         }
@@ -90,7 +93,12 @@ object GitHubAppUpdater {
             connection.disconnect()
 
             val release = json.decodeFromString<GitHubRelease>(responseBody)
-            if (!isNewerVersion(remoteTag = release.tagName, currentVersion = currentVersionName)) {
+            if (
+                !isNewerVersion(
+                    remoteTag = release.tagName,
+                    currentVersion = currentVersionName,
+                )
+            ) {
                 return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
             }
             val apkAsset = selectApkAsset(
@@ -101,7 +109,10 @@ object GitHubAppUpdater {
             )
 
             UpdateCheckResult.UpdateAvailable(
-                update = AvailableUpdate(release = release, apkAsset = apkAsset),
+                update = AvailableUpdate(
+                    release = release,
+                    apkAsset = apkAsset,
+                ),
             )
         } catch (t: Throwable) {
             UpdateCheckResult.Error(t)
@@ -114,12 +125,24 @@ object GitHubAppUpdater {
         onProgress: (DownloadProgress) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val updatesDir = File(
+                context.cacheDir,
+                "updates",
+            ).apply { mkdirs() }
             updatesDir.listFiles()?.forEach { existing -> existing.delete() }
 
-            val sanitizedName = asset.name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val tempFile = File(updatesDir, "$sanitizedName.part")
-            val finalFile = File(updatesDir, sanitizedName)
+            val sanitizedName = asset.name.replace(
+                Regex("[^a-zA-Z0-9._-]"),
+                "_",
+            )
+            val tempFile = File(
+                updatesDir,
+                "$sanitizedName.part",
+            )
+            val finalFile = File(
+                updatesDir,
+                sanitizedName,
+            )
 
             val connection = openConnectionFollowingRedirects(
                 urlString = asset.downloadUrl,
@@ -141,7 +164,11 @@ object GitHubAppUpdater {
                         while (true) {
                             val read = input.read(buffer)
                             if (read == -1) break
-                            output.write(buffer, 0, read)
+                            output.write(
+                                buffer,
+                                0,
+                                read,
+                            )
                             bytesDownloaded += read
 
                             val currentPercent = if (totalBytes > 0L) {
@@ -167,7 +194,10 @@ object GitHubAppUpdater {
 
             if (finalFile.exists()) finalFile.delete()
             if (!tempFile.renameTo(finalFile)) {
-                tempFile.copyTo(finalFile, overwrite = true)
+                tempFile.copyTo(
+                    finalFile,
+                    overwrite = true,
+                )
                 tempFile.delete()
             }
             finalFile
@@ -175,7 +205,10 @@ object GitHubAppUpdater {
     }
 
     fun getCurrentVersionName(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        context.packageManager.getPackageInfo(
+            context.packageName,
+            0,
+        ).versionName.orEmpty()
     }.getOrDefault("")
 
     fun canRequestPackageInstalls(context: Context): Boolean =
@@ -202,7 +235,10 @@ object GitHubAppUpdater {
             apkFile,
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            setDataAndType(
+                apkUri,
+                "application/vnd.android.package-archive",
+            )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -213,7 +249,12 @@ object GitHubAppUpdater {
         assets: List<GitHubAsset>,
         supportedAbis: List<String>,
     ): GitHubAsset? {
-        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val apkAssets = assets.filter {
+            it.name.endsWith(
+                ".apk",
+                ignoreCase = true,
+            )
+        }
         if (apkAssets.isEmpty()) return null
 
         // Prefer arm64-v8a when supported, otherwise match device ABI order.
@@ -222,10 +263,20 @@ object GitHubAppUpdater {
             supportedAbis.forEach { abi -> if (abi !in this) add(abi) }
         }
         for (abi in preferredOrder) {
-            apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+            apkAssets.firstOrNull {
+                it.name.contains(
+                    abi,
+                    ignoreCase = true,
+                )
+            }?.let { return it }
         }
 
-        apkAssets.firstOrNull { it.name.contains("universal", ignoreCase = true) }?.let {
+        apkAssets.firstOrNull {
+            it.name.contains(
+                "universal",
+                ignoreCase = true,
+            )
+        }?.let {
             return it
         }
 
@@ -242,14 +293,20 @@ object GitHubAppUpdater {
         val trimmed = raw.trim().removePrefix("v").removePrefix("V")
         if (trimmed.isEmpty()) return null
 
-        val parts = trimmed.split("-", limit = 2)
+        val parts = trimmed.split(
+            "-",
+            limit = 2,
+        )
         val coreNumbers = parts[0]
             .split(".")
             .mapNotNull { it.toIntOrNull() }
         if (coreNumbers.isEmpty()) return null
 
         val preRelease = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
-        return ParsedVersion(core = coreNumbers, preRelease = preRelease)
+        return ParsedVersion(
+            core = coreNumbers,
+            preRelease = preRelease,
+        )
     }
 
     private data class ParsedVersion(
@@ -257,7 +314,10 @@ object GitHubAppUpdater {
         val preRelease: String?,
     ) : Comparable<ParsedVersion> {
         override fun compareTo(other: ParsedVersion): Int {
-            val maxSize = maxOf(core.size, other.core.size)
+            val maxSize = maxOf(
+                core.size,
+                other.core.size,
+            )
             for (i in 0 until maxSize) {
                 val a = core.getOrElse(i) { 0 }
                 val b = other.core.getOrElse(i) { 0 }
@@ -271,7 +331,10 @@ object GitHubAppUpdater {
 
             val aParts = preRelease.split(".")
             val bParts = other.preRelease.split(".")
-            val maxPreSize = maxOf(aParts.size, bParts.size)
+            val maxPreSize = maxOf(
+                aParts.size,
+                bParts.size,
+            )
             for (i in 0 until maxPreSize) {
                 val a = aParts.getOrNull(i) ?: return -1
                 val b = bParts.getOrElse(i) { return 1 }
@@ -279,7 +342,10 @@ object GitHubAppUpdater {
                 val bNum = b.toIntOrNull()
                 val cmp = when {
                     aNum != null && bNum != null -> aNum.compareTo(bNum)
-                    else -> a.compareTo(b, ignoreCase = true)
+                    else -> a.compareTo(
+                        b,
+                        ignoreCase = true,
+                    )
                 }
                 if (cmp != 0) return cmp
             }
@@ -298,21 +364,38 @@ object GitHubAppUpdater {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 requestMethod = "GET"
-                setRequestProperty("Accept", accept)
-                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty(
+                    "Accept",
+                    accept,
+                )
+                setRequestProperty(
+                    "User-Agent",
+                    USER_AGENT,
+                )
             }
             val code = connection.responseCode
-            if (code in setOf(301, 302, 303, 307, 308)) {
+            if (code in REDIRECT_CODES) {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
                 if (location.isNullOrBlank()) {
                     throw IllegalStateException("Redirect missing Location header")
                 }
-                currentUrl = URL(URL(currentUrl), location).toString()
+                currentUrl = URL(
+                    URL(currentUrl),
+                    location,
+                ).toString()
             } else {
                 return connection
             }
         }
         throw IllegalStateException("Too many redirects while fetching $urlString")
     }
+
+    private val REDIRECT_CODES = setOf(
+        301,
+        302,
+        303,
+        307,
+        308,
+    )
 }
