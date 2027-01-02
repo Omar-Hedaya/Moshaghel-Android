@@ -217,10 +217,7 @@ class MainActivity : AppCompatActivity() {
                         .collectAsStateWithLifecycle()
                     LaunchedEffect(aiOpenRequest) {
                         if (aiOpenRequest > 0L) {
-                            val aiIdx = TopLevelDestination.entries.indexOf(TopLevelDestination.AI_ASSISTANT)
-                            if (aiIdx >= 0) {
-                                navState.selectedIndex = aiIdx
-                            }
+                            navState.switchTo(TopLevelDestination.AI_ASSISTANT.route)
                         }
                     }
                     var isCheckingForUpdates by remember {

@@ -110,8 +110,6 @@ import dev.anilbeesetti.nextplayer.feature.more.navigation.MoreRoute
 import dev.anilbeesetti.nextplayer.feature.network.navigation.NetworkRoute
 import dev.anilbeesetti.nextplayer.feature.playlist.navigation.PlaylistListRoute
 import dev.anilbeesetti.nextplayer.feature.videopicker.navigation.MediaPickerRoute
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 
 /**
  * Top-level destinations shown in the bottom bar / nav rail. The first entry is the start (exit)
@@ -148,7 +146,7 @@ enum class TopLevelDestination(
     ),
     AI_ASSISTANT(
         AiAssistantRoute,
-        Icons.Rounded.AutoAwesome,
+        NextIcons.AutoAwesome,
         R.string.ai_assistant_tab,
     ),
     MORE(
@@ -451,6 +449,7 @@ fun NextNavigationBar(
                 TopLevelDestination.PLAYLISTS -> tabVisibility.showPlaylists
                 TopLevelDestination.NETWORK -> tabVisibility.showNetwork
                 TopLevelDestination.CAPTURE -> tabVisibility.showCapture
+                TopLevelDestination.AI_ASSISTANT -> true
                 TopLevelDestination.MORE -> tabVisibility.showMore
             }
         }

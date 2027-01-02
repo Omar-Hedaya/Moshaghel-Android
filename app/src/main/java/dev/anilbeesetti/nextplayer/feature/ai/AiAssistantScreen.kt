@@ -29,13 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +64,7 @@ import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalNavigationBottomPadding
+import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -295,7 +289,7 @@ fun AiAssistantScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = NextIcons.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp),
@@ -326,7 +320,7 @@ fun AiAssistantScreen() {
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteSweep,
+                        imageVector = NextIcons.DeleteSweep,
                         contentDescription = stringResource(R.string.ai_clear_chat),
                         tint = Color.White,
                     )
@@ -349,7 +343,7 @@ fun AiAssistantScreen() {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                            imageVector = NextIcons.AutoAwesome,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                             modifier = Modifier.size(40.dp),
@@ -481,7 +475,7 @@ fun AiAssistantScreen() {
                         },
                         trailingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = NextIcons.Close,
                                 contentDescription = stringResource(R.string.close),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -507,7 +501,7 @@ fun AiAssistantScreen() {
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AttachFile,
+                        imageVector = NextIcons.AttachFile,
                         contentDescription = stringResource(R.string.ai_attach_file),
                         tint = Color.White,
                     )
@@ -527,7 +521,7 @@ fun AiAssistantScreen() {
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Mic,
+                        imageVector = NextIcons.Mic,
                         contentDescription = stringResource(R.string.ai_voice_input),
                         tint = Color.White,
                     )
@@ -554,7 +548,7 @@ fun AiAssistantScreen() {
                     onClick = { sendMessage() },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Send,
+                        imageVector = NextIcons.Send,
                         contentDescription = stringResource(R.string.ai_send),
                         tint = if (inputText.isNotBlank() || pendingAttachment != null) {
                             MaterialTheme.colorScheme.primary
