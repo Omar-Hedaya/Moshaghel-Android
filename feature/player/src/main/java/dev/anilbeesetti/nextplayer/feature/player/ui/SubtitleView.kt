@@ -102,14 +102,17 @@ fun SubtitleView(
             )
             .fillMaxSize()
             .graphicsLayer {
-                translationY =
-                    if (isInPictureInPictureMode ||
-                        !canReposition
-                    ) {
-                        0f
-                    } else {
-                        positionState.translationYPx
-                    }
+                val baseOffset = if (isInPictureInPictureMode || !canReposition) {
+                    0f
+                } else {
+                    positionState.translationYPx
+                }
+                val controlsLiftPx = if (configuration.controlsVisible && !isInPictureInPictureMode) {
+                    -56.dp.toPx()
+                } else {
+                    0f
+                }
+                translationY = baseOffset + controlsLiftPx
             }
             .drawBehind {
                 if (!highlighted || isInPictureInPictureMode) return@drawBehind

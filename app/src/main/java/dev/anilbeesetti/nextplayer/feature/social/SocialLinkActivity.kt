@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,7 +133,37 @@ private fun SocialLinkScreen(
     var hasCookies by remember { mutableStateOf(YtDlpHelper.hasCookies(context)) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     var historyItems by remember { mutableStateOf(DownloadsHistoryStore.load(context)) }
+    var showPlaylistDialog by remember { mutableStateOf(false) }
+    var isLoadingPlaylist by remember { mutableStateOf(false) }
+    var playlistEntries by remember { mutableStateOf<List<YtDlpHelper.PlaylistEntryItem>>(emptyList()) }
+    var selectedPlaylistIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    val serviceState by YtDlpDownloadService.state.collectAsState()
     val isPlaylist = remember(urlInput) { YtDlpHelper.isPlaylistUrl(urlInput) }
+
+    LaunchedEffect(serviceState.isDownloading, serviceState.progress, serviceState.progressInfo) {
+        isDownloading = serviceState.isDownloading
+        downloadProgress = serviceState.progress
+        progressInfo = serviceState.progressInfo
+    }
+    LaunchedEffect(serviceState.completedCount) {
+        if (serviceState.completedCount > 0) {
+            historyItems = DownloadsHistoryStore.load(context)
+            serviceState.lastSavedPath?.let { savedPath ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.storage_saved_to, savedPath),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+    LaunchedEffect(serviceState.lastError) {
+        val err = serviceState.lastError
+        if (!err.isNullOrBlank() && !serviceState.isDownloading) {
+            errorMessage = err
+            historyItems = DownloadsHistoryStore.load(context)
+        }
+    }
 
     val cookiesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -354,37 +386,44 @@ private fun SocialLinkScreen(
                 OutlinedButton(
                     onClick = {
                         val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
-                        isDownloading = true
-                        downloadProgress = 0f
                         errorMessage = null
                         aiDiagnosis = null
+                        isLoadingPlaylist = true
+                        showPlaylistDialog = true
+                        playlistEntries = emptyList()
+                        selectedPlaylistIndices = emptySet()
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                YtDlpHelper.downloadToMoshaghel(
-                                    context = context,
-                                    url = cleanUrl,
-                                    quality = effectiveQuality(),
-                                    allowPlaylist = true,
-                                    onProgress = { downloadProgress = it },
-                                )
+                            val res = withContext(Dispatchers.IO) {
+                                YtDlpHelper.listPlaylistEntries(context, cleanUrl)
                             }
-                            isDownloading = false
-                            result.onSuccess { saved ->
-                                Toast.makeText(
-                                    context,
-                                    context.getString(
-                                        R.string.storage_saved_to,
-                                        MoshaghelStorageManager.displaySavedPath(
-                                            saved.folder,
-                                            saved.fileName,
-                                        ),
-                                    ),
-                                    Toast.LENGTH_LONG,
-                                ).show()
+                            isLoadingPlaylist = false
+                            res.onSuccess { items ->
+                                playlistEntries = items
+                                selectedPlaylistIndices = items.map { it.index }.toSet()
                             }.onFailure { err ->
-                                errorMessage = err.message ?: context.getString(R.string.social_download_failed)
+                                showPlaylistDialog = false
+                                errorMessage = err.message ?: context.getString(R.string.social_parse_failed)
                             }
                         }
+                    },
+                    enabled = !isDownloading && !isLoadingPlaylist,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.social_playlist_select_button))
+                }
+                OutlinedButton(
+                    onClick = {
+                        val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                        errorMessage = null
+                        aiDiagnosis = null
+                        YtDlpDownloadService.start(
+                            context = context,
+                            url = cleanUrl,
+                            title = parsedMedia?.title ?: context.getString(R.string.social_playlist_select_title),
+                            quality = effectiveQuality(),
+                            audioFormat = selectedAudioFormat,
+                            allowPlaylist = true,
+                        )
                     },
                     enabled = !isDownloading,
                     modifier = Modifier.fillMaxWidth(),
@@ -567,68 +606,16 @@ private fun SocialLinkScreen(
                 OutlinedButton(
                     onClick = {
                         val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
-                        val entryId = cleanUrl.hashCode().toUInt().toString(16)
-                        isDownloading = true
-                        downloadProgress = 0f
-                        progressInfo = null
                         errorMessage = null
                         aiDiagnosis = null
-                        historyItems = DownloadsHistoryStore.upsert(
-                            context,
-                            DownloadHistoryEntry(
-                                id = entryId,
-                                title = media.title,
-                                url = cleanUrl,
-                                status = DownloadEntryStatus.DOWNLOADING,
-                            ),
+                        YtDlpDownloadService.start(
+                            context = context,
+                            url = cleanUrl,
+                            title = media.title,
+                            quality = selectedQuality,
+                            audioFormat = selectedAudioFormat,
+                            allowPlaylist = false,
                         )
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                YtDlpHelper.downloadToMoshaghel(
-                                    context = context,
-                                    url = cleanUrl,
-                                    quality = selectedQuality,
-                                    audioFormat = selectedAudioFormat,
-                                    onProgress = { downloadProgress = it },
-                                    onProgressInfo = { progressInfo = it },
-                                )
-                            }
-                            isDownloading = false
-                            result.onSuccess { saved ->
-                                val savedPath = MoshaghelStorageManager.displaySavedPath(
-                                    saved.folder,
-                                    saved.fileName,
-                                )
-                                historyItems = DownloadsHistoryStore.upsert(
-                                    context,
-                                    DownloadHistoryEntry(
-                                        id = entryId,
-                                        title = media.title,
-                                        url = cleanUrl,
-                                        filePath = savedPath,
-                                        status = DownloadEntryStatus.COMPLETED,
-                                    ),
-                                )
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.storage_saved_to, savedPath),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            }.onFailure { err ->
-                                val msg = err.message ?: context.getString(R.string.social_download_failed)
-                                errorMessage = msg
-                                historyItems = DownloadsHistoryStore.upsert(
-                                    context,
-                                    DownloadHistoryEntry(
-                                        id = entryId,
-                                        title = media.title,
-                                        url = cleanUrl,
-                                        status = DownloadEntryStatus.FAILED,
-                                        errorMessage = msg,
-                                    ),
-                                )
-                            }
-                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isDownloading,
@@ -653,11 +640,23 @@ private fun SocialLinkScreen(
                             add(context.getString(R.string.social_stats_size, it))
                         }
                     }
-                    Text(
-                        text = statsParts.joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = statsParts.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { YtDlpDownloadService.cancel(context) },
+                        ) {
+                            Text(text = stringResource(R.string.cancel))
+                        }
+                    }
                 }
             }
         }
@@ -731,6 +730,111 @@ private fun SocialLinkScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showHistoryDialog = false }) {
+                    Text(text = stringResource(R.string.close))
+                }
+            },
+        )
+    }
+
+    if (showPlaylistDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                if (!isLoadingPlaylist) showPlaylistDialog = false
+            },
+            title = { Text(text = stringResource(R.string.social_playlist_select_title)) },
+            text = {
+                if (isLoadingPlaylist) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(text = stringResource(R.string.social_playlist_loading))
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        playlistEntries.forEach { entry ->
+                            val checked = selectedPlaylistIndices.contains(entry.index)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { isChecked ->
+                                        selectedPlaylistIndices = if (isChecked) {
+                                            selectedPlaylistIndices + entry.index
+                                        } else {
+                                            selectedPlaylistIndices - entry.index
+                                        }
+                                    },
+                                )
+                                Text(
+                                    text = "${entry.index.toString().padStart(2, '0')} - ${entry.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!isLoadingPlaylist && playlistEntries.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            enabled = selectedPlaylistIndices.isNotEmpty(),
+                            onClick = {
+                                val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                                val spec = selectedPlaylistIndices.sorted().joinToString(",")
+                                showPlaylistDialog = false
+                                YtDlpDownloadService.start(
+                                    context = context,
+                                    url = cleanUrl,
+                                    title = parsedMedia?.title ?: context.getString(R.string.social_playlist_select_title),
+                                    quality = effectiveQuality(),
+                                    audioFormat = selectedAudioFormat,
+                                    allowPlaylist = true,
+                                    playlistItemsSpec = spec,
+                                )
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.social_playlist_download_selected,
+                                    selectedPlaylistIndices.size,
+                                ),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                                showPlaylistDialog = false
+                                YtDlpDownloadService.start(
+                                    context = context,
+                                    url = cleanUrl,
+                                    title = parsedMedia?.title ?: context.getString(R.string.social_playlist_select_title),
+                                    quality = effectiveQuality(),
+                                    audioFormat = selectedAudioFormat,
+                                    allowPlaylist = true,
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.social_playlist_download_all))
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPlaylistDialog = false }) {
                     Text(text = stringResource(R.string.close))
                 }
             },

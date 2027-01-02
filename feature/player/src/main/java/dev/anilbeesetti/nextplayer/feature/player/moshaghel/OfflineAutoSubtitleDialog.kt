@@ -572,6 +572,44 @@ fun OfflineAutoSubtitleDialog(
                             }
                         }
                     }
+                    val shareTarget = activeSrtFile ?: cachedAiFile
+                    if (shareTarget != null && shareTarget.exists()) {
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isWorking && !isDownloading,
+                            onClick = {
+                                runCatching {
+                                    val shareDir = File(context.cacheDir, "shared_subs").apply { mkdirs() }
+                                    val shareCopy = File(shareDir, shareTarget.name)
+                                    shareTarget.copyTo(shareCopy, overwrite = true)
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        shareCopy,
+                                    )
+                                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "application/x-subrip"
+                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(
+                                        android.content.Intent.createChooser(
+                                            shareIntent,
+                                            context.getString(R.string.auto_sub_share_srt),
+                                        ),
+                                    )
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.message ?: modelFailedText,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.auto_sub_share_srt))
+                        }
+                    }
                 }
 
                 if (isWorking && stageText != null) {

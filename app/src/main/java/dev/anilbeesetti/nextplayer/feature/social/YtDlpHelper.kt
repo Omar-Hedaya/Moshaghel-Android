@@ -189,6 +189,7 @@ object YtDlpHelper {
         formatOverride: String? = null,
         useFormatFlag: Boolean = true,
         extractorArgs: String? = null,
+        playlistItemsSpec: String? = null,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         if (useFormatFlag) {
             addOption("-f", formatOverride ?: quality.formatSelector)
@@ -198,12 +199,15 @@ object YtDlpHelper {
             if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
         )
         addOption("--restrict-filenames")
+        addOption("--trim-filenames", "80")
         addOption("--continue")
         addOption("--no-update")
         addOption("--no-warnings")
         attachExtractorArgsIfPresent(extractorArgs)
         if (!allowPlaylist) {
             addOption("--no-playlist")
+        } else if (!playlistItemsSpec.isNullOrBlank()) {
+            addOption("--playlist-items", playlistItemsSpec)
         }
         addOption("--no-mtime")
         if (quality.isAudioOnly) {
@@ -491,12 +495,69 @@ object YtDlpHelper {
         throw IllegalStateException(extractConciseError(err.message), err)
     }
 
+    data class PlaylistEntryItem(
+        val index: Int,
+        val id: String,
+        val title: String,
+        val url: String,
+    )
+
+    fun listPlaylistEntries(
+        context: Context,
+        url: String,
+        maxItems: Int = 60,
+    ): Result<List<PlaylistEntryItem>> = runCatching {
+        requireInitialized(context)
+        val req = YoutubeDLRequest(url).apply {
+            addOption("--flat-playlist")
+            addOption("--playlist-end", maxItems.coerceIn(1, 200).toString())
+            addOption("--no-update")
+            addOption("--no-warnings")
+            addOption("--print", "%(playlist_index)s\t%(id)s\t%(title)s\t%(url)s")
+            attachCookiesIfPresent(context)
+        }
+        val response = YoutubeDL.getInstance().execute(req)
+        val output = response.out.orEmpty()
+        output.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.contains('\t') }
+            .mapIndexedNotNull { idx, line ->
+                val parts = line.split('\t', limit = 4)
+                val id = parts.getOrNull(1)?.trim().orEmpty()
+                val title = parts.getOrNull(2)?.trim().orEmpty().ifBlank { "Video ${idx + 1}" }
+                val rawUrl = parts.getOrNull(3)?.trim().orEmpty()
+                val itemIndex = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: (idx + 1)
+                val resolvedUrl = when {
+                    rawUrl.startsWith("http") -> rawUrl
+                    id.isNotBlank() && isYouTubeUrl(url) -> "https://www.youtube.com/watch?v=$id"
+                    else -> rawUrl
+                }
+                if (id.isBlank() && resolvedUrl.isBlank()) {
+                    null
+                } else {
+                    PlaylistEntryItem(
+                        index = itemIndex,
+                        id = id.ifBlank { itemIndex.toString() },
+                        title = title,
+                        url = resolvedUrl,
+                    )
+                }
+            }
+            .toList()
+    }
+
+    fun cancelDownload(processId: String): Boolean = runCatching {
+        YoutubeDL.getInstance().destroyProcessById(processId)
+    }.getOrDefault(false)
+
     fun downloadToMoshaghel(
         context: Context,
         url: String,
         quality: SocialQuality,
         allowPlaylist: Boolean = false,
         audioFormat: AudioDownloadFormat = AudioDownloadFormat.M4A,
+        playlistItemsSpec: String? = null,
+        processId: String? = null,
         onProgress: (Float) -> Unit,
         onProgressInfo: (DownloadProgressInfo) -> Unit = {},
     ): Result<MoshaghelSaveResult> = runCatching {
@@ -519,9 +580,13 @@ object YtDlpHelper {
                     audioFormat = audioFormat,
                     formatOverride = formatSelector,
                     extractorArgs = extractorArgs,
+                    playlistItemsSpec = playlistItemsSpec,
                 ).attachCookiesIfPresent(context)
                 val attempt = runCatching {
-                    YoutubeDL.getInstance().execute(req) { progress, _, line ->
+                    YoutubeDL.getInstance().execute(
+                        request = req,
+                        processId = processId,
+                    ) { progress, _, line ->
                         val info = parseProgressLine(line, progress)
                         if (progress >= 0f) {
                             onProgress(info.fraction)

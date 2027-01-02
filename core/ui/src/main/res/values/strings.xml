@@ -1205,4 +1205,11 @@
     <string name="auto_sub_diag_copy">Copy Bug Report</string>
     <string name="auto_sub_diag_copied">Diagnostic report copied</string>
     <string name="auto_sub_diag_retry">Retry</string>
+    <string name="auto_sub_share_srt">Share Subtitle (.srt)</string>
+    <string name="social_download_cancelled">Download cancelled</string>
+    <string name="social_playlist_select_button">Select playlist videos</string>
+    <string name="social_playlist_select_title">Playlist videos</string>
+    <string name="social_playlist_download_selected">Download selected (%1$d)</string>
+    <string name="social_playlist_download_all">Download all</string>
+    <string name="social_playlist_loading">Loading playlist items…</string>
 </resources>
