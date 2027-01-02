@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.mlkit.translate)
+    implementation(libs.play.services.tasks)
 
     // Koin
     implementation(libs.koin.android)
