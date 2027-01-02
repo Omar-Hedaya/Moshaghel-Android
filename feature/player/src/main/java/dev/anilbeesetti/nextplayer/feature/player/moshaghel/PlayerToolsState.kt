@@ -138,6 +138,8 @@ class PlayerToolsController(
     var isVideoMirrored by mutableStateOf(false)
     var showWifiRemoteDialog by mutableStateOf(false)
     var showLyricsDialog by mutableStateOf(false)
+    var showWatchPartyDialog by mutableStateOf(false)
+    var showSkipIntroDialog by mutableStateOf(false)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),

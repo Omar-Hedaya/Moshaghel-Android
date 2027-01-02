@@ -1104,4 +1104,20 @@
     <string name="merge_videos_lossless">Merge Videos (lossless)</string>
     <string name="merge_videos_need_two">Please select at least 2 videos</string>
     <string name="merge_videos_failed">Could not merge these videos (formats must match)</string>
+    <string name="watch_party_title">Watch Party (LAN)</string>
+    <string name="watch_party_host_start">Host Room</string>
+    <string name="watch_party_host_active">Share this URL & room code on the same Wi-Fi:</string>
+    <string name="watch_party_host_url_hint">Host URL (e.g. http://192.168.1.5:8091)</string>
+    <string name="watch_party_code">Room code</string>
+    <string name="watch_party_join">Join Room</string>
+    <string name="watch_party_joined">Synced with host room</string>
+    <string name="watch_party_stop">Stop / Leave</string>
+    <string name="skip_intro_outro_title">Skip Intro / Outro</string>
+    <string name="skip_intro_label">Intro duration</string>
+    <string name="skip_outro_label">Outro duration</string>
+    <string name="skip_intro_auto">Auto-skip</string>
+    <string name="storage_cleaner_title">Storage Cleaner</string>
+    <string name="storage_cleaner_desc">Remove temp/.part files and exact duplicates in Download/Moshaghel/</string>
+    <string name="storage_cleaner_clean">Storage is already clean</string>
+    <string name="storage_cleaner_done">Cleaned %1$d items (%2$s reclaimed)</string>
 </resources>

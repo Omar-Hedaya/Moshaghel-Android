@@ -252,6 +252,39 @@ private fun GeneralPreferencesScreenContent(
                     },
                 )
                 ClickablePreferenceItem(
+                    title = stringResource(R.string.storage_cleaner_title),
+                    description = stringResource(R.string.storage_cleaner_desc),
+                    icon = NextIcons.DeleteSweep,
+                    enabled = !state.isBusy,
+                    onClick = {
+                        backupScope.launch {
+                            val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                dev.anilbeesetti.nextplayer.core.common.storage
+                                    .MoshaghelStorageCleaner.scan(backupContext)
+                            }
+                            if (items.isEmpty()) {
+                                Toast.makeText(
+                                    backupContext,
+                                    backupContext.getString(R.string.storage_cleaner_clean),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                val reclaimed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    dev.anilbeesetti.nextplayer.core.common.storage
+                                        .MoshaghelStorageCleaner.deleteItems(items)
+                                }
+                                val formatted = android.text.format.Formatter
+                                    .formatShortFileSize(backupContext, reclaimed)
+                                Toast.makeText(
+                                    backupContext,
+                                    backupContext.getString(R.string.storage_cleaner_done, items.size, formatted),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
+                    },
+                )
+                ClickablePreferenceItem(
                     title = stringResource(R.string.data_backup_import),
                     description = stringResource(R.string.data_backup_import_desc),
                     icon = NextIcons.ArrowDownward,

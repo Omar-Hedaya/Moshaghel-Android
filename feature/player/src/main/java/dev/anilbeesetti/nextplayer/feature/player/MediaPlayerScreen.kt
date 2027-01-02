@@ -577,6 +577,97 @@ internal fun MediaPlayerContent(
                 )
             }
         }
+        run {
+            var partyServer by remember {
+                mutableStateOf<dev.anilbeesetti.nextplayer.feature.player.moshaghel.WatchPartyServer?>(null)
+            }
+            var hostUrl by remember { mutableStateOf<String?>(null) }
+            var roomCode by remember { mutableStateOf<String?>(null) }
+            var joinedTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose {
+                    runCatching { partyServer?.stop() }
+                    partyServer = null
+                }
+            }
+
+            LaunchedEffect(joinedTarget) {
+                val target = joinedTarget ?: return@LaunchedEffect
+                while (joinedTarget != null) {
+                    val state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        dev.anilbeesetti.nextplayer.feature.player.moshaghel.WatchPartyServer
+                            .fetchState(target.first, target.second)
+                    }
+                    if (state != null) {
+                        if (state.isPlaying && !player.isPlaying) player.play()
+                        if (!state.isPlaying && player.isPlaying) player.pause()
+                        if (kotlin.math.abs(player.currentPosition - state.positionMs) > 2_000L &&
+                            player.isCurrentMediaItemSeekable
+                        ) {
+                            player.seekTo(state.positionMs)
+                        }
+                    }
+                    delay(1_500L)
+                }
+            }
+
+            if (playerTools.showWatchPartyDialog) {
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.WatchPartyDialog(
+                    hostUrl = hostUrl,
+                    roomCode = roomCode,
+                    isJoined = joinedTarget != null,
+                    onStartHost = {
+                        runCatching {
+                            val srv = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .WatchPartyServer(
+                                    getPlaybackState = { player.isPlaying to player.currentPosition },
+                                    onRemoteCommand = { playing, pos ->
+                                        pos?.let { if (player.isCurrentMediaItemSeekable) player.seekTo(it) }
+                                        when (playing) {
+                                            true -> player.play()
+                                            false -> player.pause()
+                                            null -> Unit
+                                        }
+                                    },
+                                )
+                            srv.start()
+                            partyServer = srv
+                            val ip = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .WifiRemoteServer.findLocalIpAddress()
+                            hostUrl = "http://$ip:${srv.listeningPort}"
+                            roomCode = srv.roomCode
+                        }
+                    },
+                    onStopHost = {
+                        runCatching { partyServer?.stop() }
+                        partyServer = null
+                        hostUrl = null
+                        roomCode = null
+                    },
+                    onJoinRoom = { url, code -> joinedTarget = url to code },
+                    onLeaveRoom = { joinedTarget = null },
+                    onDismiss = { playerTools.showWatchPartyDialog = false },
+                )
+            }
+
+            if (playerTools.showSkipIntroDialog) {
+                val folderKey = playerTools.currentMediaUri?.path?.substringBeforeLast('/')
+                    ?: "default_folder"
+                val initial = remember(folderKey) {
+                    dev.anilbeesetti.nextplayer.core.common.SkipIntroOutroStore
+                        .loadForFolder(context, folderKey)
+                }
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.SkipIntroOutroDialog(
+                    initial = initial,
+                    onSave = { updated ->
+                        dev.anilbeesetti.nextplayer.core.common.SkipIntroOutroStore
+                            .saveForFolder(context, folderKey, updated)
+                    },
+                    onDismiss = { playerTools.showSkipIntroDialog = false },
+                )
+            }
+        }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==
                 dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG

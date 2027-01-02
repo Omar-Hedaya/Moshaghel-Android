@@ -664,6 +664,20 @@ private fun MoreOptionsButtons(
                         onClick = { mergeLauncher.launch(arrayOf("video/*")) },
                     )
                 }
+                item(key = R.string.watch_party_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.watch_party_title),
+                        painter = rememberVectorPainter(NextIcons.Network),
+                        onClick = { playerTools.showWatchPartyDialog = true },
+                    )
+                }
+                item(key = R.string.skip_intro_outro_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.skip_intro_outro_title),
+                        painter = rememberVectorPainter(NextIcons.FastForward),
+                        onClick = { playerTools.showSkipIntroDialog = true },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),

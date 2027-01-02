@@ -1125,4 +1125,20 @@
     <string name="merge_videos_lossless">دمج فيديوهات (بدون إعادة ترميز)</string>
     <string name="merge_videos_need_two">اختر فيديوهين على الأقل</string>
     <string name="merge_videos_failed">تعذّر دمج الفيديوهات (يجب أن تتطابق الصيغة)</string>
+    <string name="watch_party_title">مزامنة المشاهدة (Watch Party)</string>
+    <string name="watch_party_host_start">إنشاء غرفة</string>
+    <string name="watch_party_host_active">شارك الرابط والرمز على نفس شبكة Wi-Fi:</string>
+    <string name="watch_party_host_url_hint">رابط المضيف (مثل http://192.168.1.5:8091)</string>
+    <string name="watch_party_code">رمز الغرفة</string>
+    <string name="watch_party_join">انضمام لغرفة</string>
+    <string name="watch_party_joined">تمت المزامنة مع المضيف</string>
+    <string name="watch_party_stop">إيقاف / مغادرة</string>
+    <string name="skip_intro_outro_title">تخطي المقدمة / الخاتمة</string>
+    <string name="skip_intro_label">مدة المقدمة</string>
+    <string name="skip_outro_label">مدة الخاتمة</string>
+    <string name="skip_intro_auto">تخطي تلقائي</string>
+    <string name="storage_cleaner_title">تنظيف المساحة</string>
+    <string name="storage_cleaner_desc">حذف الملفات المؤقتة/.part والمكررة تمامًا داخل Download/Moshaghel/</string>
+    <string name="storage_cleaner_clean">المساحة نظيفة بالفعل</string>
+    <string name="storage_cleaner_done">تم حذف %1$d عنصر (تم توفير %2$s)</string>
 </resources>
