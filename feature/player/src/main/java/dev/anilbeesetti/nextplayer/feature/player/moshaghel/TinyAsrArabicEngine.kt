@@ -18,6 +18,7 @@ import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import java.util.zip.GZIPInputStream
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -36,7 +37,7 @@ enum class TinyAsrLanguagePack(
     ARABIC(
         id = "ar",
         langCode = "ar",
-        fileName = "ar.tzf.gz",
+        fileName = "ar.tzf",
         approxSizeMb = 32,
         downloadUrls = listOf(
             "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/ar.tzf.gz",
@@ -46,7 +47,7 @@ enum class TinyAsrLanguagePack(
     ENGLISH(
         id = "en",
         langCode = "en",
-        fileName = "en-es-it-pt.tzf.gz",
+        fileName = "en-es-it-pt.tzf",
         approxSizeMb = 33,
         downloadUrls = listOf(
             "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-es-it-pt.tzf.gz",
@@ -56,7 +57,7 @@ enum class TinyAsrLanguagePack(
     OTHER_FR_DE(
         id = "fr",
         langCode = "fr",
-        fileName = "fr-de.tzf.gz",
+        fileName = "fr-de.tzf",
         approxSizeMb = 33,
         downloadUrls = listOf(
             "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/fr-de.tzf.gz",
@@ -192,13 +193,13 @@ object TinyAsrTranscriptProcessor {
 
 /**
  * On-demand manager for dkaraush/tinyasr quantized INT4 language packs + shared Silero VAD (~1.9 MiB).
- * Model weights are never bundled in the base APK.
+ * Downloads are gzip-decompressed and validated against the TZF1..TZF7 magic header before being marked ready.
  */
 object TinyAsrModelManager {
     private const val PREFS_NAME = "moshaghel_tinyasr"
     private const val KEY_NOTICE_SHOWN = "tinyasr_notice_shown"
     private const val DIR_NAME = "tinyasr_models"
-    private const val VAD_FILE_NAME = "silero_vad.onnx.gz"
+    private const val VAD_FILE_NAME = "silero_vad.onnx"
     const val APPROX_DOWNLOAD_MB = 32
 
     private val VAD_URLS = listOf(
@@ -219,12 +220,39 @@ object TinyAsrModelManager {
 
     fun vadModelFile(context: Context): File = File(modelsDir(context), VAD_FILE_NAME)
 
+    internal fun hasValidTzfHeader(file: File): Boolean = runCatching {
+        if (!file.exists() || file.length() < 1_000_000L) return@runCatching false
+        val header = ByteArray(4)
+        FileInputStream(file).use { input ->
+            if (input.read(header) != 4) return@runCatching false
+        }
+        val magic = String(header, Charsets.US_ASCII)
+        magic.startsWith("TZF") && magic[3] in '1'..'7'
+    }.getOrDefault(false)
+
+    private fun isGzipFile(file: File): Boolean = runCatching {
+        if (!file.exists() || file.length() < 2L) return@runCatching false
+        val magic = ByteArray(2)
+        FileInputStream(file).use { input ->
+            if (input.read(magic) != 2) return@runCatching false
+        }
+        (magic[0].toInt() and 0xFF) == 0x1F && (magic[1].toInt() and 0xFF) == 0x8B
+    }.getOrDefault(false)
+
     fun isReady(
         context: Context,
         pack: TinyAsrLanguagePack = TinyAsrLanguagePack.ARABIC,
     ): Boolean = runCatching {
-        modelFile(context, pack).let { it.exists() && it.length() > 1_000_000L } &&
-            vadModelFile(context).let { it.exists() && it.length() > 100_000L }
+        val mFile = modelFile(context, pack)
+        val vFile = vadModelFile(context)
+        if (!hasValidTzfHeader(mFile)) {
+            if (mFile.exists()) runCatching { mFile.delete() }
+            return@runCatching false
+        }
+        if (!vFile.exists() || vFile.length() < 100_000L || isGzipFile(vFile)) {
+            return@runCatching false
+        }
+        true
     }.getOrDefault(false)
 
     fun cachedSizeBytes(context: Context): Long = runCatching {
@@ -272,15 +300,29 @@ object TinyAsrModelManager {
         onProgress: (Float) -> Unit,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            // Remove any stale legacy .gz files from older app versions
+            runCatching {
+                File(modelsDir(context), "${pack.fileName}.gz").takeIf { it.exists() }?.delete()
+                File(modelsDir(context), "$VAD_FILE_NAME.gz").takeIf { it.exists() }?.delete()
+            }
+
             val dest = modelFile(context, pack)
             val vadDest = vadModelFile(context)
-            if (!vadDest.exists() || vadDest.length() < 100_000L) {
-                downloadWithFallback(VAD_URLS, vadDest) { p ->
+            if (!vadDest.exists() || vadDest.length() < 100_000L || isGzipFile(vadDest)) {
+                downloadAndDecompress(
+                    urls = VAD_URLS,
+                    destination = vadDest,
+                    validateTzf = false,
+                ) { p ->
                     onProgress(p * 0.08f)
                 }
             }
-            if (!dest.exists() || dest.length() < 1_000_000L) {
-                downloadWithFallback(pack.downloadUrls, dest) { p ->
+            if (!hasValidTzfHeader(dest)) {
+                downloadAndDecompress(
+                    urls = pack.downloadUrls,
+                    destination = dest,
+                    validateTzf = true,
+                ) { p ->
                     onProgress(0.08f + p * 0.92f)
                 }
             }
@@ -293,14 +335,16 @@ object TinyAsrModelManager {
         onProgress: (Float) -> Unit,
     ): Result<Unit> = downloadPack(context, TinyAsrLanguagePack.ARABIC, onProgress)
 
-    private suspend fun downloadWithFallback(
+    private suspend fun downloadAndDecompress(
         urls: List<String>,
         destination: File,
+        validateTzf: Boolean,
         onProgress: (Float) -> Unit,
     ) {
         var lastError: Throwable? = null
         for (urlStr in urls) {
-            val tmp = File(destination.parentFile, "${destination.name}.part")
+            val rawTmp = File(destination.parentFile, "${destination.name}.dl.part")
+            val outTmp = File(destination.parentFile, "${destination.name}.out.part")
             try {
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
@@ -308,13 +352,17 @@ object TinyAsrModelManager {
                     instanceFollowRedirects = true
                 }
                 val code = conn.responseCode
-                if (code !in 200..299) {
+                if (code != HttpURLConnection.HTTP_OK) {
                     error("HTTP $code downloading ${destination.name}")
+                }
+                val contentType = conn.contentType?.lowercase().orEmpty()
+                if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                    error("ملف غير صالح من الخادم ($contentType)")
                 }
                 val total = conn.contentLengthLong
                 var downloaded = 0L
                 conn.inputStream.use { input ->
-                    FileOutputStream(tmp).use { output ->
+                    FileOutputStream(rawTmp).use { output ->
                         val buf = ByteArray(32 * 1024)
                         while (true) {
                             coroutineContext.ensureActive()
@@ -323,26 +371,56 @@ object TinyAsrModelManager {
                             output.write(buf, 0, n)
                             downloaded += n
                             if (total > 0L) {
-                                onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                                onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.95f))
                             }
                         }
                     }
                 }
-                if (destination.exists()) destination.delete()
-                if (!tmp.renameTo(destination)) {
-                    tmp.copyTo(destination, overwrite = true)
-                    tmp.delete()
+
+                // Decompress if gzip-compressed (ar.tzf.gz / silero_vad.onnx.gz -> raw TZF / ONNX)
+                if (isGzipFile(rawTmp)) {
+                    GZIPInputStream(FileInputStream(rawTmp)).use { gz ->
+                        FileOutputStream(outTmp).use { out ->
+                            gz.copyTo(out)
+                        }
+                    }
+                    runCatching { rawTmp.delete() }
+                } else {
+                    if (outTmp.exists()) outTmp.delete()
+                    if (!rawTmp.renameTo(outTmp)) {
+                        rawTmp.copyTo(outTmp, overwrite = true)
+                        rawTmp.delete()
+                    }
                 }
+
+                if (validateTzf && !hasValidTzfHeader(outTmp)) {
+                    runCatching { outTmp.delete() }
+                    error("الملف المحمّل تالف أو ليس نموذج TinyASR صالحاً (TZF1–TZF7)")
+                }
+                if (!validateTzf && outTmp.length() < 100_000L) {
+                    runCatching { outTmp.delete() }
+                    error("ملف Silero VAD المحمّل غير مكتمل")
+                }
+
+                if (destination.exists()) destination.delete()
+                if (!outTmp.renameTo(destination)) {
+                    outTmp.copyTo(destination, overwrite = true)
+                    outTmp.delete()
+                }
+                onProgress(1f)
                 return
             } catch (t: CancellationException) {
-                runCatching { tmp.delete() }
+                runCatching { rawTmp.delete() }
+                runCatching { outTmp.delete() }
                 throw t
             } catch (t: Throwable) {
-                runCatching { tmp.delete() }
+                runCatching { rawTmp.delete() }
+                runCatching { outTmp.delete() }
+                runCatching { destination.delete() }
                 lastError = t
             }
         }
-        throw lastError ?: IllegalStateException("Failed to download ${destination.name}")
+        throw lastError ?: IllegalStateException("تعذّر تحميل نموذج ${destination.name}")
     }
 }
 

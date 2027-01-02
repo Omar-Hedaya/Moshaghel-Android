@@ -126,15 +126,45 @@ object YtDlpHelper {
         }
     }
 
-    fun ensureInitialized(context: Context): Boolean {
-        if (initialized) return true
+    @Volatile
+    private var lastInitError: String? = null
+
+    fun ensureInitializedResult(context: Context): Result<Unit> {
+        if (initialized) return Result.success(Unit)
         return synchronized(this) {
-            if (initialized) return@synchronized true
+            if (initialized) return@synchronized Result.success(Unit)
             runCatching {
                 YoutubeDL.getInstance().init(context.applicationContext)
                 initialized = true
-                true
-            }.getOrDefault(false)
+                lastInitError = null
+            }.onFailure { err ->
+                val detail = buildString {
+                    append(err.javaClass.simpleName)
+                    if (!err.message.isNullOrBlank()) {
+                        append(": ")
+                        append(err.message)
+                    }
+                    err.cause?.message?.takeIf { it.isNotBlank() }?.let { causeMsg ->
+                        append(" (")
+                        append(causeMsg)
+                        append(")")
+                    }
+                }
+                lastInitError = detail
+            }
+        }
+    }
+
+    fun ensureInitialized(context: Context): Boolean =
+        ensureInitializedResult(context).isSuccess
+
+    private fun requireInitialized(context: Context) {
+        val result = ensureInitializedResult(context)
+        if (result.isFailure) {
+            val detail = lastInitError
+                ?: result.exceptionOrNull()?.message
+                ?: "unknown error"
+            throw IllegalStateException("yt-dlp engine failed to initialize: $detail")
         }
     }
 
@@ -143,7 +173,7 @@ object YtDlpHelper {
         url: String,
         quality: SocialQuality,
     ): Result<ParsedSocialMedia> = runCatching {
-        check(ensureInitialized(context)) { "yt-dlp engine failed to initialize" }
+        requireInitialized(context)
         val videoReq = YoutubeDLRequest(url).apply {
             addOption("-f", quality.formatSelector)
             addOption("--no-playlist")
@@ -177,7 +207,7 @@ object YtDlpHelper {
         allowPlaylist: Boolean = false,
         onProgress: (Float) -> Unit,
     ): Result<MoshaghelSaveResult> = runCatching {
-        check(ensureInitialized(context)) { "yt-dlp engine failed to initialize" }
+        requireInitialized(context)
         val workDir = File(context.cacheDir, "ytdlp_${System.currentTimeMillis()}").apply {
             mkdirs()
         }
@@ -226,7 +256,7 @@ object YtDlpHelper {
     }
 
     fun updateEngine(context: Context): Result<String> = runCatching {
-        check(ensureInitialized(context)) { "yt-dlp engine failed to initialize" }
+        requireInitialized(context)
         val status = YoutubeDL.getInstance().updateYoutubeDL(
             context.applicationContext,
             YoutubeDL.UpdateChannel.STABLE,

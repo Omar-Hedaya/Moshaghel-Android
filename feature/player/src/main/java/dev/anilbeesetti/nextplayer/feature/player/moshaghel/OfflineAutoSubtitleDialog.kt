@@ -318,10 +318,18 @@ fun OfflineAutoSubtitleDialog(
                     }
                 }
 
+                val selectedLangLabel = stringResource(
+                    when (selectedPack) {
+                        TinyAsrLanguagePack.ARABIC -> R.string.tinyasr_lang_arabic
+                        TinyAsrLanguagePack.ENGLISH -> R.string.tinyasr_lang_english
+                        TinyAsrLanguagePack.OTHER_FR_DE -> R.string.tinyasr_lang_other
+                    },
+                )
                 Text(
                     text = stringResource(
                         R.string.tinyasr_model_info,
                         selectedPack.approxSizeMb,
+                        selectedLangLabel,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

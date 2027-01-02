@@ -616,16 +616,17 @@ object Pcm16kAudioExtractor {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
 
+        var pfd: android.os.ParcelFileDescriptor? = null
         try {
-            extractor.setDataSource(
-                context,
-                mediaUri,
-                null,
+            val audioTrackIndex = openExtractorWithFallback(
+                extractor = extractor,
+                context = context,
+                mediaUri = mediaUri,
+                onPfd = { pfd = it },
             )
-            val audioTrackIndex = findAudioTrackIndex(extractor)
             if (audioTrackIndex < 0) {
                 return@withContext Result.failure(
-                    IllegalStateException("No audio track found in media"),
+                    IllegalStateException("لا يوجد مسار صوتي في هذا الملف (أو صيغة الصوت غير مدعومة للاستخراج)"),
                 )
             }
             extractor.selectTrack(audioTrackIndex)
@@ -793,7 +794,56 @@ object Pcm16kAudioExtractor {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { extractor.release() }
+            runCatching { pfd?.close() }
         }
+    }
+
+    private fun openExtractorWithFallback(
+        extractor: MediaExtractor,
+        context: Context,
+        mediaUri: Uri,
+        onPfd: (android.os.ParcelFileDescriptor?) -> Unit,
+    ): Int {
+        // Strategy 1: direct Context + Uri
+        val directTrack = runCatching {
+            extractor.setDataSource(context, mediaUri, null)
+            findAudioTrackIndex(extractor)
+        }.getOrDefault(-1)
+        if (directTrack >= 0) return directTrack
+
+        // Strategy 2: resolve filesystem path from MediaStore DATA column
+        if (mediaUri.scheme == "content") {
+            val path = runCatching {
+                context.contentResolver.query(
+                    mediaUri,
+                    arrayOf(android.provider.MediaStore.MediaColumns.DATA),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+            if (!path.isNullOrBlank()) {
+                val pathTrack = runCatching {
+                    extractor.setDataSource(path)
+                    findAudioTrackIndex(extractor)
+                }.getOrDefault(-1)
+                if (pathTrack >= 0) return pathTrack
+            }
+
+            // Strategy 3: ParcelFileDescriptor
+            val fdTrack = runCatching {
+                val descriptor = context.contentResolver.openFileDescriptor(mediaUri, "r")
+                    ?: return@runCatching -1
+                onPfd(descriptor)
+                extractor.setDataSource(descriptor.fileDescriptor)
+                findAudioTrackIndex(extractor)
+            }.getOrDefault(-1)
+            if (fdTrack >= 0) return fdTrack
+        }
+
+        return -1
     }
 
     private fun findAudioTrackIndex(extractor: MediaExtractor): Int {
