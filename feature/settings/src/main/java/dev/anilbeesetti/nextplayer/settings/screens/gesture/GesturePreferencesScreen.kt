@@ -301,7 +301,7 @@ private fun GesturePreferencesScreenContent(
                             dev.anilbeesetti.nextplayer.core.common.GestureAction.BRIGHTNESS to R.string.osd_brightness,
                             dev.anilbeesetti.nextplayer.core.common.GestureAction.VOLUME to R.string.osd_volume,
                             dev.anilbeesetti.nextplayer.core.common.GestureAction.SEEK to R.string.osd_seek_time,
-                            dev.anilbeesetti.nextplayer.core.common.GestureAction.PLAYBACK_SPEED to R.string.playback_speed,
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.PLAYBACK_SPEED to R.string.speed,
                             dev.anilbeesetti.nextplayer.core.common.GestureAction.DISABLED to R.string.gesture_action_disabled,
                         )
                         Text(
