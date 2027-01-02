@@ -3,6 +3,8 @@ package dev.anilbeesetti.nextplayer.feature.player.moshaghel
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,11 +34,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
+import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import dev.anilbeesetti.nextplayer.core.ui.R
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OfflineAutoSubtitleDialog(
     player: Player,
@@ -51,8 +60,11 @@ fun OfflineAutoSubtitleDialog(
     val abPoints = mediaTools.abLoopPoints
     val hasAbRange = abPoints.isActive
 
+    var selectedPack by remember { mutableStateOf(TinyAsrLanguagePack.ARABIC) }
     var useAbRange by remember(hasAbRange) { mutableStateOf(hasAbRange) }
-    var modelReady by remember { mutableStateOf(TinyAsrModelManager.isReady(context)) }
+    var modelReady by remember(selectedPack) {
+        mutableStateOf(TinyAsrModelManager.isReady(context, selectedPack))
+    }
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var isWorking by remember { mutableStateOf(false) }
@@ -62,11 +74,19 @@ fun OfflineAutoSubtitleDialog(
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     val showFirstUseNotice = remember { !TinyAsrModelManager.hasShownNotice(context) }
-    val existingCachedFile = remember(rawTitle) {
-        ArabicSubtitleFallback.findCachedArabicTranslation(
-            context = context,
-            videoBaseName = rawTitle,
-        )
+    val hasGeminiKey = remember { PlaybackAdvancedSettingsStore.getGeminiApiKey(context).isNotBlank() }
+    val showGeminiNotice = remember { !PlaybackAdvancedSettingsStore.hasShownGeminiSrtNotice(context) }
+
+    val existingCachedFile = remember(rawTitle, selectedPack) {
+        runCatching {
+            val subsDir = MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.SUBTITLES)
+            val file = File(subsDir, TinyAsrTranscriptProcessor.subtitleFileNameFor(rawTitle, selectedPack))
+            if (file.exists() && file.length() > 0L) file else null
+        }.getOrNull()
+    }
+    var activeSrtFile by remember(existingCachedFile) { mutableStateOf(existingCachedFile) }
+    val cachedAiFile = remember(rawTitle) {
+        GeminiSrtPostProcessor.findCachedAiSubtitle(context, rawTitle)
     }
 
     val rangeStartMs = if (useAbRange && hasAbRange) abPoints.pointAMs else null
@@ -75,10 +95,12 @@ fun OfflineAutoSubtitleDialog(
     val subtitleLabel = stringResource(R.string.auto_subtitle_track_label)
     val extractingLabel = stringResource(R.string.auto_subtitle_extracting)
     val transcribingLabel = stringResource(R.string.auto_subtitle_transcribing)
+    val aiProcessingLabel = stringResource(R.string.gemini_srt_processing)
     val attachedToast = stringResource(R.string.auto_subtitle_attached)
     val modelReadyToast = stringResource(R.string.auto_subtitle_model_ready)
     val modelFailedText = stringResource(R.string.auto_subtitle_model_failed)
     val noMediaText = stringResource(R.string.auto_subtitle_no_media)
+    val missingKeyToast = stringResource(R.string.gemini_api_key_missing_prompt)
 
     fun launchGeneration(forceRegenerate: Boolean) {
         if (mediaUri == null) {
@@ -93,12 +115,13 @@ fun OfflineAutoSubtitleDialog(
                 srtFile = existingCachedFile,
                 label = subtitleLabel,
             )
+            activeSrtFile = existingCachedFile
             Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
             onDismiss()
             return
         }
 
-        if (!TinyAsrModelManager.isReady(context)) {
+        if (!TinyAsrModelManager.isReady(context, selectedPack)) {
             modelReady = false
             errorMessage = modelFailedText
             return
@@ -110,7 +133,7 @@ fun OfflineAutoSubtitleDialog(
         stageText = extractingLabel
 
         activeJob = scope.launch {
-            var wavFile: java.io.File? = null
+            var wavFile: File? = null
             try {
                 val extractResult = Pcm16kAudioExtractor.extractToWav(
                     context = context,
@@ -124,21 +147,72 @@ fun OfflineAutoSubtitleDialog(
                 wavFile = extractResult.getOrThrow()
 
                 stageText = transcribingLabel
-                val srtFile = TinyAsrWebViewRunner.transcribeWavToArabicSrt(
+                val srtFile = TinyAsrWebViewRunner.transcribeWavToSrt(
                     context = context,
                     wavFile = wavFile,
                     videoBaseName = rawTitle,
+                    languagePack = selectedPack,
                     normalizeRtl = mediaTools.normalizeArabicSubtitles,
                     onProgress = { progress ->
                         stageProgress = 0.35f + progress * 0.65f
                     },
                 ).getOrThrow()
 
+                activeSrtFile = srtFile
                 AutoSubtitleCache.attachSrtToPlayer(
                     player = player,
                     srtFile = srtFile,
                     label = subtitleLabel,
                 )
+                Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+                if (!hasGeminiKey) {
+                    onDismiss()
+                }
+            } catch (_: CancellationException) {
+                stageText = null
+            } catch (t: Throwable) {
+                errorMessage = t.message ?: modelFailedText
+            } finally {
+                wavFile?.let { runCatching { it.delete() } }
+                isWorking = false
+                stageText = null
+                activeJob = null
+            }
+        }
+    }
+
+    fun launchAiTask(task: GeminiSrtTask) {
+        val source = activeSrtFile ?: cachedAiFile
+        if (source == null) return
+        if (!hasGeminiKey) {
+            Toast.makeText(context, missingKeyToast, Toast.LENGTH_SHORT).show()
+            return
+        }
+        errorMessage = null
+
+        if (cachedAiFile != null && task == GeminiSrtTask.POLISH_ARABIC && cachedAiFile == source) {
+            AutoSubtitleCache.attachSrtToPlayer(player, cachedAiFile, subtitleLabel)
+            Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+            onDismiss()
+            return
+        }
+
+        PlaybackAdvancedSettingsStore.markGeminiSrtNoticeShown(context)
+        isWorking = true
+        stageProgress = 0f
+        stageText = aiProcessingLabel
+
+        activeJob = scope.launch {
+            try {
+                val aiFile = GeminiSrtPostProcessor.processSrtFile(
+                    context = context,
+                    sourceSrtFile = source,
+                    videoBaseName = rawTitle,
+                    task = task,
+                    normalizeRtl = mediaTools.normalizeArabicSubtitles,
+                    onProgress = { stageProgress = it },
+                ).getOrThrow()
+                AutoSubtitleCache.attachSrtToPlayer(player, aiFile, subtitleLabel)
                 Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
                 onDismiss()
             } catch (_: CancellationException) {
@@ -146,7 +220,6 @@ fun OfflineAutoSubtitleDialog(
             } catch (t: Throwable) {
                 errorMessage = t.message ?: modelFailedText
             } finally {
-                wavFile?.let { runCatching { it.delete() } }
                 isWorking = false
                 stageText = null
                 activeJob = null
@@ -180,6 +253,28 @@ fun OfflineAutoSubtitleDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.tinyasr_language_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        TinyAsrLanguagePack.ARABIC to R.string.tinyasr_lang_arabic,
+                        TinyAsrLanguagePack.ENGLISH to R.string.tinyasr_lang_english,
+                        TinyAsrLanguagePack.OTHER_FR_DE to R.string.tinyasr_lang_other,
+                    ).forEach { (pack, labelRes) ->
+                        FilterChip(
+                            selected = selectedPack == pack,
+                            enabled = !isWorking && !isDownloading,
+                            onClick = {
+                                selectedPack = pack
+                                errorMessage = null
+                            },
+                            label = { Text(text = stringResource(labelRes)) },
                         )
                     }
                 }
@@ -226,7 +321,7 @@ fun OfflineAutoSubtitleDialog(
                 Text(
                     text = stringResource(
                         R.string.tinyasr_model_info,
-                        TinyAsrModelManager.APPROX_DOWNLOAD_MB,
+                        selectedPack.approxSizeMb,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -261,7 +356,7 @@ fun OfflineAutoSubtitleDialog(
                             TextButton(
                                 enabled = !isWorking,
                                 onClick = {
-                                    TinyAsrModelManager.clearModels(context)
+                                    TinyAsrModelManager.clearPack(context, selectedPack)
                                     modelReady = false
                                 },
                             ) {
@@ -280,8 +375,9 @@ fun OfflineAutoSubtitleDialog(
                                 downloadProgress = 0f
                                 activeJob = scope.launch {
                                     try {
-                                        TinyAsrModelManager.downloadArabicPack(
+                                        TinyAsrModelManager.downloadPack(
                                             context = context,
+                                            pack = selectedPack,
                                             onProgress = { downloadProgress = it },
                                         ).onSuccess {
                                             modelReady = true
@@ -305,9 +401,42 @@ fun OfflineAutoSubtitleDialog(
                             Text(
                                 text = stringResource(
                                     R.string.auto_subtitle_download_model,
-                                    "${TinyAsrModelManager.APPROX_DOWNLOAD_MB} MB",
+                                    "${selectedPack.approxSizeMb} MB",
                                 ),
                             )
+                        }
+                    }
+                }
+
+                if (activeSrtFile != null || cachedAiFile != null) {
+                    HorizontalDivider()
+                    if (showGeminiNotice) {
+                        Text(
+                            text = stringResource(R.string.gemini_srt_privacy_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!hasGeminiKey) {
+                        Text(
+                            text = stringResource(R.string.gemini_api_key_missing_prompt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                enabled = !isWorking && !isDownloading,
+                                onClick = { launchAiTask(GeminiSrtTask.POLISH_ARABIC) },
+                            ) {
+                                Text(text = stringResource(R.string.gemini_srt_polish_button))
+                            }
+                            FilledTonalButton(
+                                enabled = !isWorking && !isDownloading,
+                                onClick = { launchAiTask(GeminiSrtTask.TRANSLATE_TO_ARABIC) },
+                            ) {
+                                Text(text = stringResource(R.string.gemini_srt_translate_button))
+                            }
                         }
                     }
                 }

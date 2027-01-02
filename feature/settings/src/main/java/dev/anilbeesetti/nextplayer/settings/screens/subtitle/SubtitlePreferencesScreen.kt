@@ -166,6 +166,68 @@ private fun SubtitlePreferencesScreenContent(
                             .setAutoTranslateSubtitlesEnabled(context, next)
                     },
                 )
+                var showGeminiKeyDialog by remember { mutableStateOf(false) }
+                var geminiKeyConfigured by remember {
+                    mutableStateOf(
+                        dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                            .getGeminiApiKey(context).isNotBlank(),
+                    )
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.gemini_api_key_title),
+                    description = if (geminiKeyConfigured) {
+                        stringResource(id = R.string.gemini_api_key_configured)
+                    } else {
+                        stringResource(id = R.string.gemini_api_key_desc)
+                    },
+                    icon = NextIcons.Style,
+                    onClick = { showGeminiKeyDialog = true },
+                )
+                if (showGeminiKeyDialog) {
+                    var keyInput by remember {
+                        mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .getGeminiApiKey(context),
+                        )
+                    }
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showGeminiKeyDialog = false },
+                        title = { androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_api_key_title)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.Text(
+                                    text = stringResource(id = R.string.gemini_srt_privacy_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = keyInput,
+                                    onValueChange = { keyInput = it },
+                                    singleLine = true,
+                                    label = { androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_api_key_hint)) },
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                        .setGeminiApiKey(context, keyInput)
+                                    geminiKeyConfigured = keyInput.trim().isNotBlank()
+                                    showGeminiKeyDialog = false
+                                },
+                            ) {
+                                androidx.compose.material3.Text(text = stringResource(id = R.string.save))
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = { showGeminiKeyDialog = false },
+                            ) {
+                                androidx.compose.material3.Text(text = stringResource(id = R.string.cancel))
+                            }
+                        },
+                    )
+                }
                 var cachedSttMb by remember {
                     mutableStateOf(
                         runCatching {

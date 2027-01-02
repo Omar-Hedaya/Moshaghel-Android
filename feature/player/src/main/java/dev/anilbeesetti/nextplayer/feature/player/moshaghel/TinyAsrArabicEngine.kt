@@ -26,6 +26,45 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
+enum class TinyAsrLanguagePack(
+    val id: String,
+    val langCode: String,
+    val fileName: String,
+    val approxSizeMb: Int,
+    val downloadUrls: List<String>,
+) {
+    ARABIC(
+        id = "ar",
+        langCode = "ar",
+        fileName = "ar.tzf.gz",
+        approxSizeMb = 32,
+        downloadUrls = listOf(
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/ar.tzf.gz",
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/ar.tzf.gz",
+        ),
+    ),
+    ENGLISH(
+        id = "en",
+        langCode = "en",
+        fileName = "en-es-it-pt.tzf.gz",
+        approxSizeMb = 33,
+        downloadUrls = listOf(
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-es-it-pt.tzf.gz",
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/en-es-it-pt.tzf.gz",
+        ),
+    ),
+    OTHER_FR_DE(
+        id = "fr",
+        langCode = "fr",
+        fileName = "fr-de.tzf.gz",
+        approxSizeMb = 33,
+        downloadUrls = listOf(
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/fr-de.tzf.gz",
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/fr-de.tzf.gz",
+        ),
+    ),
+}
+
 data class TinyAsrWord(
     val text: String,
     val startSec: Double,
@@ -123,6 +162,18 @@ object TinyAsrTranscriptProcessor {
         return String.format(Locale.US, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
     }
 
+    fun subtitleFileNameFor(
+        videoBaseName: String,
+        pack: TinyAsrLanguagePack,
+    ): String {
+        val safeBase = videoBaseName
+            .replace(Regex("""[\\/:*?"<>|]+"""), "_")
+            .trim()
+            .ifEmpty { "subtitle" }
+            .take(80)
+        return "$safeBase.${pack.langCode}.srt"
+    }
+
     fun parseWordEventsJson(json: String): List<TinyAsrWord> = runCatching {
         val arr = JSONArray(json)
         val out = ArrayList<TinyAsrWord>(arr.length())
@@ -140,81 +191,107 @@ object TinyAsrTranscriptProcessor {
 }
 
 /**
- * On-demand manager for dkaraush/tinyasr Arabic INT4 model (~29.8 MiB) + Silero VAD (~1.9 MiB).
+ * On-demand manager for dkaraush/tinyasr quantized INT4 language packs + shared Silero VAD (~1.9 MiB).
  * Model weights are never bundled in the base APK.
  */
 object TinyAsrModelManager {
     private const val PREFS_NAME = "moshaghel_tinyasr"
     private const val KEY_NOTICE_SHOWN = "tinyasr_notice_shown"
     private const val DIR_NAME = "tinyasr_models"
-    private const val MODEL_FILE_NAME = "ar.tzf.gz"
     private const val VAD_FILE_NAME = "silero_vad.onnx.gz"
     const val APPROX_DOWNLOAD_MB = 32
 
-    private val MODEL_URLS = listOf(
-        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/ar.tzf.gz",
-        "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/ar.tzf.gz",
-    )
     private val VAD_URLS = listOf(
         "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz",
         "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/silero_vad.onnx.gz",
     )
 
-    fun modelsDir(context: Context): File = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+    fun modelsDir(context: Context): File = File(context.filesDir, DIR_NAME).apply {
+        runCatching { mkdirs() }
+    }
 
-    fun arabicModelFile(context: Context): File = File(modelsDir(context), MODEL_FILE_NAME)
+    fun modelFile(
+        context: Context,
+        pack: TinyAsrLanguagePack,
+    ): File = File(modelsDir(context), pack.fileName)
+
+    fun arabicModelFile(context: Context): File = modelFile(context, TinyAsrLanguagePack.ARABIC)
 
     fun vadModelFile(context: Context): File = File(modelsDir(context), VAD_FILE_NAME)
 
-    fun isReady(context: Context): Boolean = arabicModelFile(context).let { it.exists() && it.length() > 1_000_000L } &&
-        vadModelFile(context).let { it.exists() && it.length() > 100_000L }
+    fun isReady(
+        context: Context,
+        pack: TinyAsrLanguagePack = TinyAsrLanguagePack.ARABIC,
+    ): Boolean = runCatching {
+        modelFile(context, pack).let { it.exists() && it.length() > 1_000_000L } &&
+            vadModelFile(context).let { it.exists() && it.length() > 100_000L }
+    }.getOrDefault(false)
 
-    fun cachedSizeBytes(context: Context): Long {
+    fun cachedSizeBytes(context: Context): Long = runCatching {
         val dir = File(context.filesDir, DIR_NAME)
-        if (!dir.exists()) return 0L
-        return dir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
-    }
+        if (!dir.exists()) return@runCatching 0L
+        dir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
+    }.getOrDefault(0L)
 
-    fun clearModels(context: Context): Long {
+    fun clearPack(
+        context: Context,
+        pack: TinyAsrLanguagePack,
+    ): Long = runCatching {
+        val file = modelFile(context, pack)
+        val size = if (file.exists()) file.length() else 0L
+        if (file.exists()) file.delete()
+        size
+    }.getOrDefault(0L)
+
+    fun clearModels(context: Context): Long = runCatching {
         val freed = cachedSizeBytes(context)
         val dir = File(context.filesDir, DIR_NAME)
         if (dir.exists()) {
             dir.listFiles()?.forEach { runCatching { it.delete() } }
         }
-        return freed
-    }
+        freed
+    }.getOrDefault(0L)
 
-    fun hasShownNotice(context: Context): Boolean = context
-        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(KEY_NOTICE_SHOWN, false)
+    fun hasShownNotice(context: Context): Boolean = runCatching {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTICE_SHOWN, false)
+    }.getOrDefault(false)
 
     fun markNoticeShown(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_NOTICE_SHOWN, true)
-            .apply()
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_NOTICE_SHOWN, true)
+                .apply()
+        }
     }
 
-    suspend fun downloadArabicPack(
+    suspend fun downloadPack(
         context: Context,
+        pack: TinyAsrLanguagePack,
         onProgress: (Float) -> Unit,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val arDest = arabicModelFile(context)
+            val dest = modelFile(context, pack)
             val vadDest = vadModelFile(context)
             if (!vadDest.exists() || vadDest.length() < 100_000L) {
                 downloadWithFallback(VAD_URLS, vadDest) { p ->
-                    onProgress(p * 0.1f)
+                    onProgress(p * 0.08f)
                 }
             }
-            if (!arDest.exists() || arDest.length() < 1_000_000L) {
-                downloadWithFallback(MODEL_URLS, arDest) { p ->
-                    onProgress(0.1f + p * 0.9f)
+            if (!dest.exists() || dest.length() < 1_000_000L) {
+                downloadWithFallback(pack.downloadUrls, dest) { p ->
+                    onProgress(0.08f + p * 0.92f)
                 }
             }
             onProgress(1f)
         }
     }
+
+    suspend fun downloadArabicPack(
+        context: Context,
+        onProgress: (Float) -> Unit,
+    ): Result<Unit> = downloadPack(context, TinyAsrLanguagePack.ARABIC, onProgress)
 
     private suspend fun downloadWithFallback(
         urls: List<String>,
@@ -258,10 +335,10 @@ object TinyAsrModelManager {
                 }
                 return
             } catch (t: CancellationException) {
-                tmp.delete()
+                runCatching { tmp.delete() }
                 throw t
             } catch (t: Throwable) {
-                tmp.delete()
+                runCatching { tmp.delete() }
                 lastError = t
             }
         }
@@ -271,25 +348,41 @@ object TinyAsrModelManager {
 
 /**
  * Runs dkaraush/tinyasr WASM inside a lightweight headless local WebView.
- * Feeds 16 kHz mono WAV audio in bounded chunks and emits Arabic SRT cues.
+ * Feeds 16 kHz mono WAV audio in bounded chunks and emits SRT cues in the selected language.
  */
 object TinyAsrWebViewRunner {
     private const val MODEL_B64_CHUNK_BYTES = 128 * 1024
     private const val PCM_CHUNK_SAMPLES = 80_000 // 5s @ 16 kHz
     private const val VIRTUAL_ORIGIN = "https://tinyasr.local/"
 
-    @SuppressLint("SetJavaScriptEnabled")
     suspend fun transcribeWavToArabicSrt(
         context: Context,
         wavFile: File,
         videoBaseName: String,
         normalizeRtl: Boolean = true,
         onProgress: (Float) -> Unit = {},
+    ): Result<File> = transcribeWavToSrt(
+        context = context,
+        wavFile = wavFile,
+        videoBaseName = videoBaseName,
+        languagePack = TinyAsrLanguagePack.ARABIC,
+        normalizeRtl = normalizeRtl,
+        onProgress = onProgress,
+    )
+
+    @SuppressLint("SetJavaScriptEnabled")
+    suspend fun transcribeWavToSrt(
+        context: Context,
+        wavFile: File,
+        videoBaseName: String,
+        languagePack: TinyAsrLanguagePack = TinyAsrLanguagePack.ARABIC,
+        normalizeRtl: Boolean = true,
+        onProgress: (Float) -> Unit = {},
     ): Result<File> {
-        val modelFile = TinyAsrModelManager.arabicModelFile(context)
+        val modelFile = TinyAsrModelManager.modelFile(context, languagePack)
         val vadFile = TinyAsrModelManager.vadModelFile(context)
-        if (!TinyAsrModelManager.isReady(context)) {
-            return Result.failure(IllegalStateException("TinyASR Arabic model is not downloaded"))
+        if (!TinyAsrModelManager.isReady(context, languagePack)) {
+            return Result.failure(IllegalStateException("TinyASR model (${languagePack.langCode}) is not downloaded"))
         }
 
         val readySignal = CompletableDeferred<Unit>()
@@ -380,7 +473,6 @@ object TinyAsrWebViewRunner {
 
             readySignal.await()
 
-            // Stream model + VAD weights to WASM in Base64 chunks off the main thread
             withContext(Dispatchers.IO) {
                 streamFileAsBase64(modelFile, MODEL_B64_CHUNK_BYTES) { b64 ->
                     withContext(Dispatchers.Main) {
@@ -394,12 +486,11 @@ object TinyAsrWebViewRunner {
                 }
             }
 
-            // Skip standard 44-byte RIFF/WAV header for 16-bit mono PCM
             val pcmByteCount = (wavFile.length() - 44L).coerceAtLeast(0L)
             val totalSamples = pcmByteCount / 2L
 
             withContext(Dispatchers.Main) {
-                wv.evaluateJavascript("window.tinyAsrStartSession($totalSamples)", null)
+                wv.evaluateJavascript("window.tinyAsrStartSession($totalSamples, '${languagePack.langCode}')", null)
             }
             sessionSignal.await()
 
@@ -445,9 +536,9 @@ object TinyAsrWebViewRunner {
 
             val srtText = ArabicSubtitleFallback.formatSrtBlocks(
                 blocks = cues,
-                normalizeArabic = normalizeRtl,
+                normalizeArabic = normalizeRtl && languagePack == TinyAsrLanguagePack.ARABIC,
             )
-            val fileName = ArabicSubtitleFallback.cachedArabicFileName(videoBaseName)
+            val fileName = TinyAsrTranscriptProcessor.subtitleFileNameFor(videoBaseName, languagePack)
             val saved = withContext(Dispatchers.IO) {
                 MoshaghelStorageManager.writeAtomicallyWithResult(
                     context = context,
@@ -464,7 +555,7 @@ object TinyAsrWebViewRunner {
             return Result.success(outFile)
         } catch (t: CancellationException) {
             withContext(Dispatchers.Main) {
-                webView?.evaluateJavascript("window.tinyAsrCancel()", null)
+                runCatching { webView?.evaluateJavascript("window.tinyAsrCancel()", null) }
             }
             throw t
         } catch (t: Throwable) {

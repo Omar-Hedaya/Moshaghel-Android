@@ -1176,4 +1176,17 @@
     <string name="tinyasr_clear_model_title">مسح موديل التفريغ الصوتي</string>
     <string name="tinyasr_clear_model_desc">حجم الموديل المحفوظ حالياً: %1$d ميجابايت</string>
     <string name="tinyasr_model_cleared">تم مسح موديل التفريغ الصوتي</string>
+    <string name="tinyasr_language_label">لغة الصوت</string>
+    <string name="tinyasr_lang_arabic">عربي</string>
+    <string name="tinyasr_lang_english">إنجليزي</string>
+    <string name="tinyasr_lang_other">فرنسي / ألماني</string>
+    <string name="gemini_api_key_title">مفتاح Gemini API (BYOK)</string>
+    <string name="gemini_api_key_desc">مفتاح اختياري لتحسين أو ترجمة نص ملف .srt فقط</string>
+    <string name="gemini_api_key_configured">تم حفظ المفتاح على جهازك</string>
+    <string name="gemini_api_key_hint">الصق مفتاح Gemini API هنا</string>
+    <string name="gemini_api_key_missing_prompt">أضف مفتاح Gemini API من إعدادات الترجمة لتفعيل التحسين والترجمة بالذكاء الاصطناعي</string>
+    <string name="gemini_srt_privacy_notice">تحسين الترجمة يرسل النص فقط (وليس الفيديو أو الصوت) إلى Gemini API لتحسين الدقة</string>
+    <string name="gemini_srt_polish_button">تحسين الترجمة (AI)</string>
+    <string name="gemini_srt_translate_button">ترجمة للعربي (AI)</string>
+    <string name="gemini_srt_processing">جاري تحسين نص الترجمة بالذكاء الاصطناعي…</string>
 </resources>

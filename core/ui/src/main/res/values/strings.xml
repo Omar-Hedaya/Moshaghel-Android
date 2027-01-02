@@ -1155,4 +1155,17 @@
     <string name="tinyasr_clear_model_title">Clear speech-to-text model</string>
     <string name="tinyasr_clear_model_desc">Cached Arabic model size: %1$d MB</string>
     <string name="tinyasr_model_cleared">Speech-to-text model cleared</string>
+    <string name="tinyasr_language_label">Audio language</string>
+    <string name="tinyasr_lang_arabic">Arabic</string>
+    <string name="tinyasr_lang_english">English</string>
+    <string name="tinyasr_lang_other">French / German</string>
+    <string name="gemini_api_key_title">Gemini API Key (BYOK)</string>
+    <string name="gemini_api_key_desc">Optional key to polish or translate generated .srt subtitle text only</string>
+    <string name="gemini_api_key_configured">API key saved on this device</string>
+    <string name="gemini_api_key_hint">Paste your Gemini API key</string>
+    <string name="gemini_api_key_missing_prompt">Add a Gemini API key in Subtitle Settings to enable AI cleanup/translation</string>
+    <string name="gemini_srt_privacy_notice">Subtitle improvement sends text only (never video or audio) to the Gemini API for better accuracy</string>
+    <string name="gemini_srt_polish_button">Improve subtitle (AI)</string>
+    <string name="gemini_srt_translate_button">Translate to Arabic (AI)</string>
+    <string name="gemini_srt_processing">Processing subtitle text with AI…</string>
 </resources>

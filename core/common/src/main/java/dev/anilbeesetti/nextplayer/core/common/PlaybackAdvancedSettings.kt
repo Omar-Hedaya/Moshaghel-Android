@@ -120,4 +120,40 @@ object PlaybackAdvancedSettingsStore {
             .putBoolean(KEY_AUTO_TRANSLATE_SUBS, enabled)
             .apply()
     }
+
+    private const val KEY_GEMINI_API_KEY = "gemini_api_key_byok"
+    private const val KEY_GEMINI_NOTICE_SHOWN = "gemini_srt_notice_shown"
+
+    fun getGeminiApiKey(context: Context): String = runCatching {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_GEMINI_API_KEY, "")
+            .orEmpty()
+            .trim()
+    }.getOrDefault("")
+
+    fun setGeminiApiKey(
+        context: Context,
+        apiKey: String,
+    ) {
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_GEMINI_API_KEY, apiKey.trim())
+                .apply()
+        }
+    }
+
+    fun hasShownGeminiSrtNotice(context: Context): Boolean = runCatching {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_GEMINI_NOTICE_SHOWN, false)
+    }.getOrDefault(false)
+
+    fun markGeminiSrtNoticeShown(context: Context) {
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_GEMINI_NOTICE_SHOWN, true)
+                .apply()
+        }
+    }
 }
