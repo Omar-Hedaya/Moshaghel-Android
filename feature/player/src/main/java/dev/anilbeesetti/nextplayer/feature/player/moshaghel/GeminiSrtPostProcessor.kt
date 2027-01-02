@@ -150,4 +150,70 @@ object GeminiSrtPostProcessor {
             File(subsDir, saved.fileName)
         }
     }
+
+    suspend fun translateSrtToLanguage(
+        context: Context,
+        sourceSrtFile: File,
+        videoBaseName: String,
+        targetLangCode: String,
+        targetLangName: String,
+        normalizeRtl: Boolean = (targetLangCode == "ar"),
+        onProgress: (Float) -> Unit = {},
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiKey = PlaybackAdvancedSettingsStore.getGeminiApiKey(context)
+            if (apiKey.isBlank()) {
+                error("يرجى إضافة مفتاح Gemini API من إعدادات الترجمة أولاً")
+            }
+            val modelId = PlaybackAdvancedSettingsStore.getGeminiModel(context)
+            val raw = sourceSrtFile.readText(Charsets.UTF_8)
+            val cues = ArabicSubtitleFallback.parseSrtBlocks(raw)
+            if (cues.isEmpty()) {
+                error("ملف الترجمة فارغ أو غير صالح")
+            }
+
+            val chunks = chunkCuesForAi(cues)
+            val mergedAll = mutableListOf<SrtCueBlock>()
+            chunks.forEachIndexed { idx, chunk ->
+                coroutineContext.ensureActive()
+                val lines = chunk.mapIndexed { lineIdx, cue ->
+                    "[${lineIdx + 1}] ${cue.text.replace('\n', ' ').trim()}"
+                }.joinToString("\n")
+                val prompt = "Translate these subtitle lines into clear, natural $targetLangName " +
+                    "while keeping technical terms accurate.\n" +
+                    "Return ONLY the numbered lines in the exact format [N] text, " +
+                    "with no extra commentary and the same count (${chunk.size}):\n$lines"
+                val aiText = GeminiModelsClient.generateTextSync(
+                    apiKey = apiKey,
+                    modelId = modelId,
+                    prompt = prompt,
+                )
+                mergedAll.addAll(mergeAiResponse(chunk, aiText))
+                onProgress(((idx + 1).toFloat() / chunks.size.toFloat()).coerceIn(0f, 0.99f))
+            }
+
+            val outputSrt = ArabicSubtitleFallback.formatSrtBlocks(
+                blocks = mergedAll,
+                normalizeArabic = normalizeRtl,
+            )
+            val safeBase = videoBaseName
+                .replace(Regex("""[\\/:*?"<>|]+"""), "_")
+                .trim()
+                .ifEmpty { "subtitle" }
+                .take(80)
+            val fileName = "$safeBase.ai.$targetLangCode.srt"
+            val saved = MoshaghelStorageManager.writeAtomicallyWithResult(
+                context = context,
+                folder = MoshaghelFolder.SUBTITLES,
+                desiredName = fileName,
+                mimeType = "application/x-subrip",
+            ) { out ->
+                out.write(outputSrt.toByteArray(Charsets.UTF_8))
+            }.getOrThrow()
+
+            val subsDir = MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.SUBTITLES)
+            onProgress(1f)
+            File(subsDir, saved.fileName)
+        }
+    }
 }

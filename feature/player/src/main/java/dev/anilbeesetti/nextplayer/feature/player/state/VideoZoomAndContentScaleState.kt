@@ -180,18 +180,21 @@ class VideoZoomAndContentScaleState(
 
         fun refreshZoom() {
             refresh?.cancel()
+            offset = Offset.Zero
+            isZooming = false
             val fallback = player.currentMediaItem?.mediaMetadata?.videoZoom ?: 1f
             if (player is MediaController) {
-                isZooming = false
                 isZoomReady = false
                 val revision = zoomRevision
                 refresh = launch {
                     val savedZoom = player.getVideoZoom()
-                    if (zoomRevision == revision) zoom = savedZoom ?: fallback
+                    if (zoomRevision == revision) {
+                        zoom = savedZoom?.takeIf { it > 0f } ?: fallback.takeIf { it > 0f } ?: 1f
+                    }
                     isZoomReady = true
                 }
             } else {
-                zoom = fallback
+                zoom = fallback.takeIf { it > 0f } ?: 1f
             }
         }
 
@@ -200,6 +203,8 @@ class VideoZoomAndContentScaleState(
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
                 (player !is MediaController && events.contains(Player.EVENT_MEDIA_METADATA_CHANGED))
             ) {
+                offset = Offset.Zero
+                isZooming = false
                 refreshZoom()
             }
         }

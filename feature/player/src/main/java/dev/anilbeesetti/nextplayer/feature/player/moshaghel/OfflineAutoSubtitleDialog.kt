@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -17,6 +18,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,8 +32,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
@@ -41,7 +47,24 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private enum class SourceAudioChoice(val labelRes: Int, val pack: TinyAsrLanguagePack, val langCode: String) {
+    AUTO(R.string.auto_sub_source_auto, TinyAsrLanguagePack.ARABIC, "auto"),
+    ARABIC(R.string.tinyasr_lang_arabic, TinyAsrLanguagePack.ARABIC, "ar"),
+    ENGLISH(R.string.tinyasr_lang_english, TinyAsrLanguagePack.ENGLISH, "en"),
+    OTHER_FR_DE(R.string.tinyasr_lang_other, TinyAsrLanguagePack.OTHER_FR_DE, "fr"),
+    OTHER_AI(R.string.auto_sub_source_other_ai, TinyAsrLanguagePack.ENGLISH, "other"),
+}
+
+private enum class TargetSubLanguage(val code: String, val englishName: String, val labelRes: Int) {
+    ARABIC("ar", "Arabic", R.string.auto_sub_target_ar),
+    ENGLISH("en", "English", R.string.auto_sub_target_en),
+    FRENCH("fr", "French", R.string.auto_sub_target_fr),
+    GERMAN("de", "German", R.string.auto_sub_target_de),
+    SPANISH("es", "Spanish", R.string.auto_sub_target_es),
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -51,6 +74,7 @@ fun OfflineAutoSubtitleDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val mediaUri = mediaTools.currentMediaUri
     val rawTitle = player.currentMediaItem?.mediaMetadata?.title?.toString()
@@ -60,7 +84,9 @@ fun OfflineAutoSubtitleDialog(
     val abPoints = mediaTools.abLoopPoints
     val hasAbRange = abPoints.isActive
 
-    var selectedPack by remember { mutableStateOf(TinyAsrLanguagePack.ARABIC) }
+    var sourceChoice by remember { mutableStateOf(SourceAudioChoice.AUTO) }
+    val selectedPack = sourceChoice.pack
+    var targetLanguage by remember { mutableStateOf(TargetSubLanguage.ARABIC) }
     var useAbRange by remember(hasAbRange) { mutableStateOf(hasAbRange) }
     var modelReady by remember(selectedPack) {
         mutableStateOf(TinyAsrModelManager.isReady(context, selectedPack))
@@ -71,6 +97,7 @@ fun OfflineAutoSubtitleDialog(
     var stageText by remember { mutableStateOf<String?>(null) }
     var stageProgress by remember { mutableFloatStateOf(0f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var diagnosticReport by remember { mutableStateOf<String?>(null) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     val showFirstUseNotice = remember { !TinyAsrModelManager.hasShownNotice(context) }
@@ -101,6 +128,45 @@ fun OfflineAutoSubtitleDialog(
     val modelFailedText = stringResource(R.string.auto_subtitle_model_failed)
     val noMediaText = stringResource(R.string.auto_subtitle_no_media)
     val missingKeyToast = stringResource(R.string.gemini_api_key_missing_prompt)
+    val diagCopiedToast = stringResource(R.string.auto_sub_diag_copied)
+    val translatingTargetFormat = stringResource(
+        R.string.auto_sub_translating_target,
+        stringResource(targetLanguage.labelRes),
+    )
+
+    suspend fun attachAndVerify(srtFile: File, expectedLang: String): Boolean {
+        val attached = AutoSubtitleCache.attachSrtToPlayer(
+            player = player,
+            srtFile = srtFile,
+            label = subtitleLabel,
+            language = expectedLang,
+        )
+        if (!attached) {
+            val diag = AutoSubtitleCache.inspectAndDiagnose(
+                player = player,
+                srtFile = srtFile,
+                expectedLanguage = expectedLang,
+                errorMessage = "attachSrtToPlayer returned false",
+            )
+            diagnosticReport = diag.summary
+            errorMessage = modelFailedText
+            return false
+        }
+        mediaTools.trackMismatchHintDismissed = true
+        delay(650L)
+        val diag = AutoSubtitleCache.inspectAndDiagnose(
+            player = player,
+            srtFile = srtFile,
+            expectedLanguage = expectedLang,
+        )
+        if (diag.hasIssue) {
+            diagnosticReport = diag.summary
+            return false
+        }
+        diagnosticReport = null
+        Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+        return true
+    }
 
     fun launchGeneration(forceRegenerate: Boolean) {
         if (mediaUri == null) {
@@ -108,21 +174,21 @@ fun OfflineAutoSubtitleDialog(
             return
         }
         errorMessage = null
+        diagnosticReport = null
 
         if (!forceRegenerate && existingCachedFile != null) {
-            val attached = AutoSubtitleCache.attachSrtToPlayer(
-                player = player,
-                srtFile = existingCachedFile,
-                label = subtitleLabel,
-                language = selectedPack.langCode,
-            )
-            if (attached) {
-                mediaTools.trackMismatchHintDismissed = true
-                activeSrtFile = existingCachedFile
-                Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
-                onDismiss()
-            } else {
-                errorMessage = modelFailedText
+            isWorking = true
+            activeJob = scope.launch {
+                try {
+                    val ok = attachAndVerify(existingCachedFile, selectedPack.langCode)
+                    if (ok) {
+                        activeSrtFile = existingCachedFile
+                        onDismiss()
+                    }
+                } finally {
+                    isWorking = false
+                    activeJob = null
+                }
             }
             return
         }
@@ -140,6 +206,7 @@ fun OfflineAutoSubtitleDialog(
 
         activeJob = scope.launch {
             var wavFile: File? = null
+            var finalSrt: File? = null
             try {
                 val extractResult = Pcm16kAudioExtractor.extractToWav(
                     context = context,
@@ -153,37 +220,57 @@ fun OfflineAutoSubtitleDialog(
                 wavFile = extractResult.getOrThrow()
 
                 stageText = transcribingLabel
-                val srtFile = TinyAsrWebViewRunner.transcribeWavToSrt(
+                var srtFile = TinyAsrWebViewRunner.transcribeWavToSrt(
                     context = context,
                     wavFile = wavFile,
                     videoBaseName = rawTitle,
                     languagePack = selectedPack,
                     normalizeRtl = mediaTools.normalizeArabicSubtitles,
                     onProgress = { progress ->
-                        stageProgress = 0.35f + progress * 0.65f
+                        stageProgress = 0.35f + progress * 0.55f
                     },
                 ).getOrThrow()
 
-                activeSrtFile = srtFile
-                val attached = AutoSubtitleCache.attachSrtToPlayer(
-                    player = player,
-                    srtFile = srtFile,
-                    label = subtitleLabel,
-                    language = selectedPack.langCode,
-                )
-                if (attached) {
-                    mediaTools.trackMismatchHintDismissed = true
-                    Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
-                } else {
-                    errorMessage = modelFailedText
+                val needsTranslation = (sourceChoice != SourceAudioChoice.AUTO &&
+                    sourceChoice.langCode != targetLanguage.code) ||
+                    (sourceChoice == SourceAudioChoice.OTHER_AI)
+                if (needsTranslation && hasGeminiKey) {
+                    stageText = translatingTargetFormat
+                    srtFile = GeminiSrtPostProcessor.translateSrtToLanguage(
+                        context = context,
+                        sourceSrtFile = srtFile,
+                        videoBaseName = rawTitle,
+                        targetLangCode = targetLanguage.code,
+                        targetLangName = targetLanguage.englishName,
+                        normalizeRtl = targetLanguage == TargetSubLanguage.ARABIC,
+                        onProgress = { progress ->
+                            stageProgress = 0.90f + progress * 0.10f
+                        },
+                    ).getOrDefault(srtFile)
                 }
-                if (!hasGeminiKey) {
+
+                finalSrt = srtFile
+                activeSrtFile = srtFile
+                val expectedLang = if (needsTranslation && hasGeminiKey) {
+                    targetLanguage.code
+                } else {
+                    selectedPack.langCode
+                }
+                val ok = attachAndVerify(srtFile, expectedLang)
+                if (ok && !hasGeminiKey) {
                     onDismiss()
                 }
             } catch (_: CancellationException) {
                 stageText = null
             } catch (t: Throwable) {
-                errorMessage = t.message ?: modelFailedText
+                val msg = t.message ?: modelFailedText
+                errorMessage = msg
+                diagnosticReport = AutoSubtitleCache.inspectAndDiagnose(
+                    player = player,
+                    srtFile = finalSrt,
+                    expectedLanguage = targetLanguage.code,
+                    errorMessage = msg,
+                ).summary
             } finally {
                 wavFile?.let { runCatching { it.delete() } }
                 isWorking = false
@@ -274,23 +361,45 @@ fun OfflineAutoSubtitleDialog(
                 }
 
                 Text(
-                    text = stringResource(R.string.tinyasr_language_label),
+                    text = stringResource(R.string.auto_sub_source_lang_title),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        TinyAsrLanguagePack.ARABIC to R.string.tinyasr_lang_arabic,
-                        TinyAsrLanguagePack.ENGLISH to R.string.tinyasr_lang_english,
-                        TinyAsrLanguagePack.OTHER_FR_DE to R.string.tinyasr_lang_other,
-                    ).forEach { (pack, labelRes) ->
+                    SourceAudioChoice.entries.forEach { choice ->
                         FilterChip(
-                            selected = selectedPack == pack,
+                            selected = sourceChoice == choice,
                             enabled = !isWorking && !isDownloading,
                             onClick = {
-                                selectedPack = pack
+                                sourceChoice = choice
+                                errorMessage = null
+                                diagnosticReport = null
+                            },
+                            label = { Text(text = stringResource(choice.labelRes)) },
+                        )
+                    }
+                }
+                if (sourceChoice == SourceAudioChoice.OTHER_AI && !hasGeminiKey) {
+                    Text(
+                        text = stringResource(R.string.gemini_api_key_missing_prompt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.auto_sub_target_lang_title),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TargetSubLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = targetLanguage == lang,
+                            enabled = !isWorking && !isDownloading,
+                            onClick = {
+                                targetLanguage = lang
                                 errorMessage = null
                             },
-                            label = { Text(text = stringResource(labelRes)) },
+                            label = { Text(text = stringResource(lang.labelRes)) },
                         )
                     }
                 }
@@ -482,6 +591,49 @@ fun OfflineAutoSubtitleDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                }
+
+                diagnosticReport?.let { report ->
+                    Surface(
+                        color = Color(0xFF121212),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.auto_sub_diag_title),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            SelectionContainer {
+                                Text(
+                                    text = report,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFDADCE0),
+                                )
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    enabled = !isWorking && !isDownloading,
+                                    onClick = { launchGeneration(forceRegenerate = true) },
+                                ) {
+                                    Text(text = stringResource(R.string.auto_sub_diag_retry))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        clipboardManager.setText(AnnotatedString(report))
+                                        Toast.makeText(context, diagCopiedToast, Toast.LENGTH_SHORT).show()
+                                    },
+                                ) {
+                                    Text(text = stringResource(R.string.auto_sub_diag_copy))
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (existingCachedFile != null && !isWorking && !isDownloading) {

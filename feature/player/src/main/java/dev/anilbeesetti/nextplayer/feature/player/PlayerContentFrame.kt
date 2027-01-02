@@ -27,7 +27,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.DeviceInfo
@@ -71,6 +70,9 @@ fun PlayerContentFrame(
             videoZoomAndContentScaleState.resetZoomForOrientationChange()
         }
     }
+    LaunchedEffect(player.currentMediaItem?.mediaId) {
+        videoZoomAndContentScaleState.resetZoomForOrientationChange()
+    }
 
     val isInPictureInPictureMode = pictureInPictureState.isInPictureInPictureMode
     val videoContentScale = videoZoomAndContentScaleState.videoContentScale
@@ -79,19 +81,14 @@ fun PlayerContentFrame(
     val deviceInfo = rememberDeviceInfo(player)
     val isMirrored = dev.anilbeesetti.nextplayer.feature.player.moshaghel
         .LocalPlayerTools.current?.isVideoMirrored == true
-    val density = LocalDensity.current
     val effectiveSourceSizeDp = presentationState.videoSizeDp?.let { size ->
         if (size.width > 0f && size.height > 0f) {
-            with(density) {
-                size.copy(
-                    width = (
-                        displayAspectRatio?.takeIf { it > 0f }?.let {
-                            size.height * it
-                        } ?: size.width
-                        ).toDp().value,
-                    height = size.height.toDp().value,
-                )
-            }
+            size.copy(
+                width = displayAspectRatio?.takeIf { it > 0f }?.let {
+                    size.height * it
+                } ?: size.width,
+                height = size.height,
+            )
         } else {
             null
         }

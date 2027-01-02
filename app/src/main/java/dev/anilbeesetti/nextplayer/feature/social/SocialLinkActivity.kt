@@ -84,13 +84,17 @@ class SocialLinkActivity : ComponentActivity() {
             ) {
                 SocialLinkScreen(
                     initialUrl = initialUrl,
-                    onPlayUrl = { streamUrl ->
+                    onPlayUrl = { streamUrl, externalAudioUrl ->
                         val playIntent = Intent(
                             Intent.ACTION_VIEW,
                             Uri.parse(streamUrl),
                             this,
                             PlayerActivity::class.java,
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+                            if (!externalAudioUrl.isNullOrBlank() && externalAudioUrl != streamUrl) {
+                                putExtra(PlayerActivity.EXTRA_EXTERNAL_AUDIO_URI, externalAudioUrl)
+                            }
+                        }
                         runCatching { startActivity(playIntent) }
                         finish()
                     },
@@ -105,7 +109,7 @@ class SocialLinkActivity : ComponentActivity() {
 @Composable
 private fun SocialLinkScreen(
     initialUrl: String,
-    onPlayUrl: (String) -> Unit,
+    onPlayUrl: (String, String?) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -514,17 +518,38 @@ private fun SocialLinkScreen(
 
             parsedMedia?.let { media ->
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = media.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = media.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (media.streamQualityLabel.isNotBlank()) {
+                        Surface(
+                            color = Color(0xFF1F2A33),
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = "\u200E${media.streamQualityLabel}\u200E",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
 
                 Button(
-                    onClick = { onPlayUrl(media.directUrl) },
+                    onClick = { onPlayUrl(media.directUrl, media.audioUrl) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isDownloading,
                 ) {
@@ -532,7 +557,7 @@ private fun SocialLinkScreen(
                 }
 
                 OutlinedButton(
-                    onClick = { onPlayUrl(media.audioUrl ?: media.directUrl) },
+                    onClick = { onPlayUrl(media.audioUrl ?: media.directUrl, null) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isDownloading,
                 ) {

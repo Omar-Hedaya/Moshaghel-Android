@@ -48,6 +48,7 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.extensions.OpenDocumentAtInitialUri
 import dev.anilbeesetti.nextplayer.feature.player.extensions.setIsScrubbingModeEnabled
 import dev.anilbeesetti.nextplayer.feature.player.extensions.uriToSubtitleConfiguration
+import dev.anilbeesetti.nextplayer.feature.player.extensions.withExternalAudio
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.service.CustomCommands
 import dev.anilbeesetti.nextplayer.feature.player.service.EXTRA_WATCH_VIDEO
@@ -669,11 +670,20 @@ class PlayerActivity : ComponentActivity() {
                 filename = subtitle.filename,
             )
         }
+        val externalAudioUri = intent.getStringExtra(EXTRA_EXTERNAL_AUDIO_URI)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val mediaItems = request.createMediaItems(
             playlist,
             mediaItemIndexToPlay,
             apiSubs,
-        )
+        ).mapIndexed { idx, item ->
+            if (idx == mediaItemIndexToPlay && externalAudioUri != null) {
+                item.withExternalAudio(listOf(externalAudioUri))
+            } else {
+                item
+            }
+        }
         ensureActive()
 
         withContext(Dispatchers.Main) {
@@ -976,6 +986,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_EXTERNAL_AUDIO_URI =
+            "dev.anilbeesetti.nextplayer.EXTRA_EXTERNAL_AUDIO_URI"
         internal const val ACTION_OPEN_FROM_NOTIFICATION =
             "dev.anilbeesetti.nextplayer.action.OPEN_FROM_NOTIFICATION"
 

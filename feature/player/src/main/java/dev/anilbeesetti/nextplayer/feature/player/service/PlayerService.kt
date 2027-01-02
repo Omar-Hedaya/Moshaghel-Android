@@ -1862,7 +1862,11 @@ class PlayerService : MediaSessionService() {
 
                 val externalSubs = videoState?.externalSubs ?: emptyList()
                 val savedAudio = videoState?.externalAudio.orEmpty()
-                val externalAudio = withContext(Dispatchers.IO) {
+                val incomingNetworkAudio = mediaItem.mediaMetadata.externalAudio.filter {
+                    it.scheme.equals("http", ignoreCase = true) ||
+                        it.scheme.equals("https", ignoreCase = true)
+                }
+                val resolvedSavedAudio = withContext(Dispatchers.IO) {
                     savedAudio.filter { uri ->
                         runCatching {
                             contentResolver.openAssetFileDescriptor(
@@ -1873,6 +1877,7 @@ class PlayerService : MediaSessionService() {
                             .getOrDefault(defaultValue = false)
                     }
                 }
+                val externalAudio = (incomingNetworkAudio + resolvedSavedAudio).distinct()
                 val localSubs = if (!isNetwork) {
                     (videoState?.path ?: getPath(uri = uri))?.let {
                         File(it).getLocalSubtitles(

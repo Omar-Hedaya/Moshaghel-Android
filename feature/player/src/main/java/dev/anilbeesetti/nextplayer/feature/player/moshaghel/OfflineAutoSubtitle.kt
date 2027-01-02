@@ -494,6 +494,66 @@ object AutoSubtitleCache {
         return file
     }
 
+    data class SubtitleDiagnosticReport(
+        val hasIssue: Boolean,
+        val summary: String,
+    )
+
+    fun inspectAndDiagnose(
+        player: Player,
+        srtFile: File?,
+        expectedLanguage: String?,
+        errorMessage: String? = null,
+    ): SubtitleDiagnosticReport {
+        val exists = srtFile?.exists() == true
+        val sizeBytes = if (exists) srtFile!!.length() else 0L
+        val raw = if (exists && sizeBytes > 0L) {
+            runCatching { srtFile!!.readText(Charsets.UTF_8) }.getOrDefault("")
+        } else {
+            ""
+        }
+        val cues = if (raw.isNotEmpty()) parseSrt(raw) else emptyList()
+        val firstTimestamp = Regex("""\d{2}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2}:\d{2}:\d{2},\d{3}""")
+            .find(raw)
+            ?.value
+            ?: "none"
+        val textDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        val textGroups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val selectedTextTracks = textGroups.count { it.isSelected }
+        val trackSummary = if (textGroups.isEmpty()) {
+            "none (0 groups)"
+        } else {
+            textGroups.joinToString("; ") { group ->
+                val fmt = if (group.length > 0) group.getTrackFormat(0) else null
+                "lang=${fmt?.language ?: "?"}, label=${fmt?.label ?: "?"}, selected=${group.isSelected}"
+            }
+        }
+        val hasIssue = !errorMessage.isNullOrBlank() ||
+            !exists ||
+            sizeBytes == 0L ||
+            cues.isEmpty() ||
+            firstTimestamp == "none" ||
+            textDisabled ||
+            textGroups.isEmpty() ||
+            selectedTextTracks == 0
+
+        val report = buildString {
+            appendLine("=== Moshaghel Subtitle Diagnostic ===")
+            appendLine("SRT Path: ${srtFile?.absolutePath ?: "null"}")
+            appendLine("File Exists: $exists | Size: $sizeBytes bytes")
+            appendLine("Cue Count: ${cues.size} | First Timestamp: $firstTimestamp")
+            appendLine("Expected Language: ${expectedLanguage ?: "auto"}")
+            appendLine("Text Track Disabled: $textDisabled")
+            appendLine("Active ExoPlayer Text Tracks: $trackSummary")
+            appendLine("Selected Text Tracks: $selectedTextTracks")
+            if (!errorMessage.isNullOrBlank()) {
+                appendLine("Error: $errorMessage")
+            }
+        }.trim()
+
+        return SubtitleDiagnosticReport(hasIssue = hasIssue, summary = report)
+    }
+
     fun attachSrtToPlayer(
         player: Player,
         srtFile: File,
@@ -511,6 +571,8 @@ object AutoSubtitleCache {
             ?: when {
                 srtFile.name.endsWith(".en.srt", ignoreCase = true) -> "en"
                 srtFile.name.endsWith(".fr.srt", ignoreCase = true) -> "fr"
+                srtFile.name.endsWith(".de.srt", ignoreCase = true) -> "de"
+                srtFile.name.endsWith(".es.srt", ignoreCase = true) -> "es"
                 else -> "ar"
             }
 
@@ -534,6 +596,7 @@ object AutoSubtitleCache {
 
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .setPreferredTextLanguage(resolvedLang)
             .build()

@@ -1191,4 +1191,18 @@
     <string name="social_ai_diagnose">Diagnose with AI</string>
     <string name="social_ai_diagnosing">Analyzing error…</string>
     <string name="social_ai_diagnosis_title">AI Diagnosis</string>
+    <string name="auto_sub_source_lang_title">Source audio language</string>
+    <string name="auto_sub_source_auto">Auto-detect</string>
+    <string name="auto_sub_source_other_ai">Other (Gemini AI)</string>
+    <string name="auto_sub_target_lang_title">Target subtitle language</string>
+    <string name="auto_sub_target_ar">Arabic</string>
+    <string name="auto_sub_target_en">English</string>
+    <string name="auto_sub_target_fr">French</string>
+    <string name="auto_sub_target_de">German</string>
+    <string name="auto_sub_target_es">Spanish</string>
+    <string name="auto_sub_translating_target">Translating subtitles to %1$s…</string>
+    <string name="auto_sub_diag_title">Subtitle Diagnostic Report</string>
+    <string name="auto_sub_diag_copy">Copy Bug Report</string>
+    <string name="auto_sub_diag_copied">Diagnostic report copied</string>
+    <string name="auto_sub_diag_retry">Retry</string>
 </resources>

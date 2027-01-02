@@ -159,7 +159,7 @@ fun SubtitleView(
                 val pinchScale = (playerTools?.subtitlePinchScale ?: 1f).coerceIn(0.6f, 2.5f)
                 subtitleView.setFixedTextSize(
                     TypedValue.COMPLEX_UNIT_SP,
-                    configuration.textSize.toFloat() * pinchScale,
+                    (configuration.textSize.toFloat() * pinchScale).coerceAtLeast(12f),
                 )
             }
             subtitleView.doOnPreDraw {
@@ -235,7 +235,7 @@ private fun createCaptionStyle(
     } else {
         CaptionStyleCompat(
             android.graphics.Color.WHITE,
-            android.graphics.Color.BLACK.takeIf { configuration.showBackground }
+            android.graphics.Color.argb(170, 0, 0, 0).takeIf { configuration.showBackground }
                 ?: android.graphics.Color.TRANSPARENT,
             android.graphics.Color.TRANSPARENT,
             CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,

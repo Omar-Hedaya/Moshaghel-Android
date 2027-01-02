@@ -31,12 +31,13 @@ data class DownloadProgressInfo(
 enum class SocialQuality(
     val formatSelector: String,
     val isAudioOnly: Boolean = false,
+    val maxHeight: Int = Int.MAX_VALUE,
 ) {
-    Q360P("best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+bestaudio/best"),
-    Q720P("best[height<=720][ext=mp4]/best[height<=720]/bestvideo[height<=720]+bestaudio/best"),
-    Q1080P("best[height<=1080][ext=mp4]/best[height<=1080]/bestvideo[height<=1080]+bestaudio/best"),
-    BEST("best[ext=mp4]/bestvideo*+bestaudio/best"),
-    AUDIO_ONLY("bestaudio[ext=m4a]/bestaudio/best", isAudioOnly = true),
+    Q360P("best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+bestaudio/best", maxHeight = 360),
+    Q720P("best[height<=720][ext=mp4]/best[height<=720]/bestvideo[height<=720]+bestaudio/best", maxHeight = 720),
+    Q1080P("best[height<=1080][ext=mp4]/best[height<=1080]/bestvideo[height<=1080]+bestaudio/best", maxHeight = 1080),
+    BEST("best[ext=mp4]/bestvideo*+bestaudio/best", maxHeight = Int.MAX_VALUE),
+    AUDIO_ONLY("bestaudio[ext=m4a]/bestaudio/best", isAudioOnly = true, maxHeight = 0),
 }
 
 data class ParsedSocialMedia(
@@ -45,6 +46,8 @@ data class ParsedSocialMedia(
     val audioUrl: String?,
     val durationSec: Long,
     val ext: String,
+    val actualHeight: Int = 0,
+    val streamQualityLabel: String = "",
 )
 
 /**
@@ -325,31 +328,121 @@ object YtDlpHelper {
         throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
     }
 
-    private fun pickPlayableUrl(
-        directUrl: String?,
+    private data class SelectedStream(
+        val videoUrl: String,
+        val audioUrl: String?,
+        val height: Int,
+        val ext: String,
+        val qualityLabel: String,
+    )
+
+    private fun selectBestStream(
+        infoUrl: String?,
+        infoExt: String?,
         formats: List<com.yausername.youtubedl_android.mapper.VideoFormat>?,
-        audioOnly: Boolean,
-    ): String? {
-        if (!directUrl.isNullOrBlank()) return directUrl
+        quality: SocialQuality,
+    ): SelectedStream? {
         val candidates = formats.orEmpty().filter { !it.url.isNullOrBlank() }
-        if (candidates.isEmpty()) return null
-        if (audioOnly) {
-            return candidates
-                .firstOrNull { (it.vcodec == null || it.vcodec == "none") && it.acodec != null && it.acodec != "none" }
-                ?.url
-                ?: candidates.firstOrNull { it.acodec != null && it.acodec != "none" }?.url
+
+        fun isAudioOnlyFormat(f: com.yausername.youtubedl_android.mapper.VideoFormat): Boolean =
+            (f.vcodec.isNullOrBlank() || f.vcodec == "none") &&
+                !f.acodec.isNullOrBlank() && f.acodec != "none"
+
+        fun isMuxedFormat(f: com.yausername.youtubedl_android.mapper.VideoFormat): Boolean =
+            !f.vcodec.isNullOrBlank() && f.vcodec != "none" &&
+                !f.acodec.isNullOrBlank() && f.acodec != "none"
+
+        fun isVideoOnlyFormat(f: com.yausername.youtubedl_android.mapper.VideoFormat): Boolean =
+            !f.vcodec.isNullOrBlank() && f.vcodec != "none" &&
+                (f.acodec.isNullOrBlank() || f.acodec == "none")
+
+        fun isHlsManifest(f: com.yausername.youtubedl_android.mapper.VideoFormat): Boolean =
+            f.ext.equals("m3u8", ignoreCase = true) ||
+                f.ext.equals("m3u8_native", ignoreCase = true) ||
+                f.url.orEmpty().contains(".m3u8", ignoreCase = true)
+
+        val bestAudio = candidates
+            .filter { isAudioOnlyFormat(it) }
+            .sortedWith(
+                compareByDescending<com.yausername.youtubedl_android.mapper.VideoFormat> {
+                    it.ext.equals("m4a", ignoreCase = true)
+                }.thenByDescending { it.abr },
+            )
+            .firstOrNull()
+        val bestAudioUrl = bestAudio?.url
+
+        if (quality.isAudioOnly) {
+            val url = bestAudioUrl
+                ?: candidates.firstOrNull { !it.acodec.isNullOrBlank() && it.acodec != "none" }?.url
+                ?: infoUrl?.takeIf { it.isNotBlank() }
+                ?: return null
+            return SelectedStream(
+                videoUrl = url,
+                audioUrl = url,
+                height = 0,
+                ext = bestAudio?.ext?.ifBlank { "m4a" } ?: "m4a",
+                qualityLabel = "Audio",
+            )
         }
-        // Prefer muxed (video + audio) streams, then highest video stream with a URL
-        val muxed = candidates
-            .filter {
-                it.vcodec != null && it.vcodec != "none" &&
-                    it.acodec != null && it.acodec != "none"
-            }
-            .sortedByDescending { it.height }
-        return muxed.firstOrNull()?.url
-            ?: candidates.filter { it.vcodec != null && it.vcodec != "none" }
-                .maxByOrNull { it.height }?.url
-            ?: candidates.first().url
+
+        val maxH = quality.maxHeight
+        val playableVideo = candidates.filter { it.height > 0 && (isMuxedFormat(it) || isVideoOnlyFormat(it) || isHlsManifest(it)) }
+
+        // Prefer matching requested height (<= maxH), falling back to smallest above maxH if none exist
+        val matching = playableVideo.filter { it.height <= maxH }
+        val pool = if (matching.isNotEmpty()) matching else playableVideo
+
+        // Separate high-res DASH video-only (paired with bestAudioUrl) and HLS/muxed
+        val bestDashWithAudio = if (!bestAudioUrl.isNullOrBlank()) {
+            pool.filter { isVideoOnlyFormat(it) }
+                .sortedWith(
+                    compareByDescending<com.yausername.youtubedl_android.mapper.VideoFormat> { it.height }
+                        .thenByDescending { it.ext.equals("mp4", ignoreCase = true) },
+                )
+                .firstOrNull()
+        } else {
+            null
+        }
+        val bestHls = pool.filter { isHlsManifest(it) }
+            .maxByOrNull { it.height }
+        val bestMuxed = pool.filter { isMuxedFormat(it) }
+            .sortedWith(
+                compareByDescending<com.yausername.youtubedl_android.mapper.VideoFormat> { it.height }
+                    .thenByDescending { it.ext.equals("mp4", ignoreCase = true) },
+            )
+            .firstOrNull()
+
+        // Pick whichever yields the highest true resolution (e.g., 720p/1080p DASH+audio over 360p muxed)
+        val bestChoice = listOfNotNull(
+            bestMuxed?.let { Triple(it, null as String?, 3) },
+            bestHls?.let { Triple(it, null as String?, 2) },
+            bestDashWithAudio?.let { Triple(it, bestAudioUrl, 1) },
+        ).sortedWith(
+            compareByDescending<Triple<com.yausername.youtubedl_android.mapper.VideoFormat, String?, Int>> {
+                it.first.height
+            }.thenByDescending { it.third },
+        ).firstOrNull()
+
+        if (bestChoice != null) {
+            val (fmt, sidecarAudio, _) = bestChoice
+            val h = fmt.height
+            return SelectedStream(
+                videoUrl = fmt.url.orEmpty(),
+                audioUrl = sidecarAudio ?: bestAudioUrl,
+                height = h,
+                ext = fmt.ext?.ifBlank { "mp4" } ?: "mp4",
+                qualityLabel = if (h > 0) "${h}p" else "Auto",
+            )
+        }
+
+        val fallbackUrl = infoUrl?.takeIf { it.isNotBlank() } ?: candidates.firstOrNull()?.url ?: return null
+        return SelectedStream(
+            videoUrl = fallbackUrl,
+            audioUrl = bestAudioUrl,
+            height = 0,
+            ext = infoExt?.ifBlank { "mp4" } ?: "mp4",
+            qualityLabel = "Auto",
+        )
     }
 
     fun parseMedia(
@@ -363,31 +456,36 @@ object YtDlpHelper {
             url = url,
             primaryFormat = if (quality.isAudioOnly) quality.formatSelector else null,
         )
-        val directUrl = pickPlayableUrl(
-            directUrl = info.url,
+        val selected = selectBestStream(
+            infoUrl = info.url,
+            infoExt = info.ext,
             formats = info.formats,
-            audioOnly = quality.isAudioOnly,
+            quality = quality,
         ) ?: error("Could not extract playable URL")
-        val audioUrl = pickPlayableUrl(
-            directUrl = null,
-            formats = info.formats,
-            audioOnly = true,
-        ) ?: runCatching {
+
+        val audioUrl = selected.audioUrl ?: runCatching {
             fetchInfoWithFallback(
                 context = context,
                 url = url,
                 primaryFormat = SocialQuality.AUDIO_ONLY.formatSelector,
             ).let { audioInfo ->
-                pickPlayableUrl(audioInfo.url, audioInfo.formats, audioOnly = true)
+                selectBestStream(
+                    infoUrl = audioInfo.url,
+                    infoExt = audioInfo.ext,
+                    formats = audioInfo.formats,
+                    quality = SocialQuality.AUDIO_ONLY,
+                )?.videoUrl
             }
         }.getOrNull()
 
         ParsedSocialMedia(
             title = info.title?.ifBlank { "Video" } ?: "Video",
-            directUrl = directUrl,
+            directUrl = selected.videoUrl,
             audioUrl = audioUrl,
             durationSec = info.duration.toLong().coerceAtLeast(0L),
-            ext = info.ext?.ifBlank { "mp4" } ?: "mp4",
+            ext = selected.ext,
+            actualHeight = selected.height,
+            streamQualityLabel = selected.qualityLabel,
         )
     }.recoverCatching { err ->
         throw IllegalStateException(extractConciseError(err.message), err)
