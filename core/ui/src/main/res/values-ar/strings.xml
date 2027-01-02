@@ -1039,4 +1039,11 @@
     <string name="zoom_max_limit">أقصى حد للتكبير</string>
     <string name="zoom_max_limit_desc">مُطبّق على مشغّل الفيديو وعارض الصور معًا</string>
     <string name="zoom_reset_pill">↺ 100%</string>
+    <string name="kids_lock_badge">مقفول</string>
+    <string name="kids_lock_confirm_unlock">اضغط للفتح</string>
+    <string name="video_color_filters_title">عرض / ألوان الفيديو</string>
+    <string name="video_color_night_preset">الوضع الليلي</string>
+    <string name="video_color_brightness">السطوع</string>
+    <string name="video_color_contrast">التباين</string>
+    <string name="video_color_saturation">التشبع</string>
 </resources>

@@ -1018,4 +1018,11 @@
     <string name="zoom_max_limit">Max zoom limit</string>
     <string name="zoom_max_limit_desc">Shared by both the Video Player and Image Viewer</string>
     <string name="zoom_reset_pill">↺ 100%</string>
+    <string name="kids_lock_badge">Locked</string>
+    <string name="kids_lock_confirm_unlock">Tap to unlock</string>
+    <string name="video_color_filters_title">Display / Colors</string>
+    <string name="video_color_night_preset">Night / Dim</string>
+    <string name="video_color_brightness">Brightness</string>
+    <string name="video_color_contrast">Contrast</string>
+    <string name="video_color_saturation">Saturation</string>
 </resources>

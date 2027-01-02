@@ -484,6 +484,13 @@ internal fun MediaPlayerContent(
             onExit = { playerTools.isLectureModeActive = false },
             modifier = Modifier.align(Alignment.TopEnd),
         )
+        if (playerTools.showColorFilterDialog) {
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.VideoColorFilterDialog(
+                filter = playerTools.videoColorFilter,
+                onChange = { playerTools.videoColorFilter = it },
+                onDismiss = { playerTools.showColorFilterDialog = false },
+            )
+        }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==
                 dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG

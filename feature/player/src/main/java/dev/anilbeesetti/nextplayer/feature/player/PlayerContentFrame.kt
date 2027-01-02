@@ -124,6 +124,11 @@ fun PlayerContentFrame(
                         },
                 )
             }
+            dev.anilbeesetti.nextplayer.feature.player.moshaghel.LocalPlayerTools.current?.let { tools ->
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.VideoColorFilterOverlay(
+                    filter = tools.videoColorFilter,
+                )
+            }
         }
 
         AnimatedVisibility(

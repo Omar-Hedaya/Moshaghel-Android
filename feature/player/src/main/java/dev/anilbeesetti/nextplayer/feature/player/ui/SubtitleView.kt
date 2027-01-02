@@ -156,9 +156,10 @@ fun SubtitleView(
             if (isInPictureInPictureMode) {
                 subtitleView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
             } else {
+                val pinchScale = (playerTools?.subtitlePinchScale ?: 1f).coerceIn(0.6f, 2.5f)
                 subtitleView.setFixedTextSize(
                     TypedValue.COMPLEX_UNIT_SP,
-                    configuration.textSize.toFloat(),
+                    configuration.textSize.toFloat() * pinchScale,
                 )
             }
             subtitleView.doOnPreDraw {

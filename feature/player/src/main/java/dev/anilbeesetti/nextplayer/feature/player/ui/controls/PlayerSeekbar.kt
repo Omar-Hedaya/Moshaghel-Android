@@ -76,9 +76,6 @@ internal fun PlayerSeekbar(
         val chapterIndex = chapters.currentChapterIndex(value.toLong())
         val previousChapterIndex =
             lastSeekChapterIndex ?: chapters.currentChapterIndex(position.toLong())
-        if (chapterIndex != previousChapterIndex) {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        }
         lastSeekChapterIndex = chapterIndex
         onSeek(value)
     }

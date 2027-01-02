@@ -132,6 +132,9 @@ class PlayerToolsController(
     var backgroundAudioSettings by mutableStateOf(BackgroundAudioStore.load(appContext))
     var silenceSkipSettings by mutableStateOf(SilenceSkipStore.load(appContext))
     var audioProfile by mutableStateOf(MediaAudioProfile())
+    var videoColorFilter by mutableStateOf(VideoColorFilter())
+    var showColorFilterDialog by mutableStateOf(false)
+    var subtitlePinchScale by mutableStateOf(1f)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),

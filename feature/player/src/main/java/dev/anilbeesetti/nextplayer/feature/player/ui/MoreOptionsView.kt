@@ -504,6 +504,15 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.video_color_filters_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.video_color_filters_title),
+                        painter = rememberVectorPainter(NextIcons.Brightness),
+                        onClick = {
+                            playerTools.showColorFilterDialog = true
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),
