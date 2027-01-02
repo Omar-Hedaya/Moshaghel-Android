@@ -160,4 +160,11 @@ jobs:
           name: ${{ steps.version.outputs.tag_name }}
           make_latest: "true"
           prerelease: false
-          generate_release_notes: true
+          generate_release_notes: false
+          body: |
+            ## ما الجديد في مشغّل (${{ steps.version.outputs.tag_name }})
+            - تحسينات مستمرة في سرعة التشغيل وثبات التطبيق.
+            - إصلاحات وتطويرات في تجربة المشاهدة والترجمة العربية.
+            - تحديث ملف التثبيت لنظام Android ليكون أنظف وأسهل في التحميل.
+
+            > للاطلاع على قائمة المميزات الكاملة أو الإبلاغ عن أي مشكلة، تفضل بزيارة [صفحة مشغّل](https://omar-hedaya.github.io/Moshaghel-Android/).

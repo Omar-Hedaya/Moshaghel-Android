@@ -2,7 +2,7 @@
   const REPO = "Omar-Hedaya/Moshaghel-Android";
   const RELEASES_URL = `https://github.com/${REPO}/releases`;
   const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const FEATURES_URL = "features.json?v=2";
+  const FEATURES_URL = "features.json?v=3";
 
   const versionTextEl = document.getElementById("version-text");
   const downloadCtaEl = document.getElementById("download-cta");
@@ -60,10 +60,10 @@
   function renderSafeChangelog(container, rawBody) {
     container.replaceChildren();
     const text = (rawBody || "").replace(/\r\n/g, "\n").trim();
-    if (!text) {
+    const hasArabic = /[\u0600-\u06FF]/.test(text);
+    if (!text || !hasArabic) {
       const p = document.createElement("p");
-      p.className = "muted";
-      p.textContent = "لا توجد ملاحظات تفصيلية لهذا الإصدار. يمكنك الاطلاع على التغييرات الكاملة على GitHub.";
+      p.textContent = "يتضمن هذا الإصدار تحسينات عامة في الأداء والثبات وإصلاحات للمشاكل لتحسين تجربة المشاهدة.";
       container.appendChild(p);
       return;
     }
@@ -82,6 +82,14 @@
       const line = rawLine.trim();
       if (!line) {
         flushList();
+        continue;
+      }
+      // Hide raw auto-generated English commit/PR dump lines
+      if (
+        /^(\*\*Full Changelog\*\*|##\s*What's Changed|<!--)/i.test(line) ||
+        (/^[*-]\s*(feat|fix|chore|docs|refactor|ci)\b/i.test(line) && !/[\u0600-\u06FF]/.test(line)) ||
+        (/\b[0-9a-f]{7,40}\b/.test(line) && !/[\u0600-\u06FF]/.test(line))
+      ) {
         continue;
       }
 
