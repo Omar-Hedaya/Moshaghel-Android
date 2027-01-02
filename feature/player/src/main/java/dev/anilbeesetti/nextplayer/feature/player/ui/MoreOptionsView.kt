@@ -580,6 +580,31 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.video_compare_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.video_compare_title),
+                        painter = rememberVectorPainter(NextIcons.Video),
+                        onClick = {
+                            val intent = android.content.Intent(
+                                context,
+                                dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .VideoCompareActivity::class.java,
+                            ).apply {
+                                data = playerTools.currentMediaUri
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                    )
+                }
+                item(key = R.string.wifi_remote_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.wifi_remote_title),
+                        painter = rememberVectorPainter(NextIcons.Network),
+                        onClick = {
+                            playerTools.showWifiRemoteDialog = true
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),

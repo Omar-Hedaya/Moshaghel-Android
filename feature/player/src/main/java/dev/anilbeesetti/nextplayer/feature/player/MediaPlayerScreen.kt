@@ -496,6 +496,44 @@ internal fun MediaPlayerContent(
                 onDismiss = { playerTools.showColorFilterDialog = false },
             )
         }
+        run {
+            var remoteServer by remember {
+                mutableStateOf<dev.anilbeesetti.nextplayer.feature.player.moshaghel.WifiRemoteServer?>(null)
+            }
+            var remoteUrl by remember { mutableStateOf<String?>(null) }
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose {
+                    runCatching { remoteServer?.stop() }
+                    remoteServer = null
+                    remoteUrl = null
+                }
+            }
+            if (playerTools.showWifiRemoteDialog) {
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.WifiRemoteDialog(
+                    serverUrl = remoteUrl,
+                    onStart = {
+                        runCatching {
+                            val srv = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .WifiRemoteServer.createForPlayer(
+                                    context = context,
+                                    player = player,
+                                )
+                            srv.start()
+                            remoteServer = srv
+                            val ip = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                .WifiRemoteServer.findLocalIpAddress()
+                            remoteUrl = "http://$ip:${srv.listeningPort}"
+                        }
+                    },
+                    onStop = {
+                        runCatching { remoteServer?.stop() }
+                        remoteServer = null
+                        remoteUrl = null
+                    },
+                    onDismiss = { playerTools.showWifiRemoteDialog = false },
+                )
+            }
+        }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==
                 dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG

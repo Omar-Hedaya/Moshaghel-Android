@@ -1045,4 +1045,13 @@
     <string name="widget_start_record">Record</string>
     <string name="video_mirror_toggle">Mirror / Flip</string>
     <string name="contact_sheet_grid">Grid Sheet</string>
+    <string name="video_compare_title">Compare Videos</string>
+    <string name="video_compare_pick_a">Choose Video A</string>
+    <string name="video_compare_pick_b">Choose Video B</string>
+    <string name="video_compare_pause">Pause Both</string>
+    <string name="wifi_remote_title">Wi-Fi Remote</string>
+    <string name="wifi_remote_running_desc">Open this address from another device on the same Wi-Fi:</string>
+    <string name="wifi_remote_idle_desc">Start a lightweight local HTTP server to control playback or send files over Wi-Fi.</string>
+    <string name="wifi_remote_start">Start Server</string>
+    <string name="wifi_remote_stop">Stop Server</string>
 </resources>

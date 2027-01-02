@@ -1066,4 +1066,13 @@
     <string name="widget_start_record">بدء التسجيل</string>
     <string name="video_mirror_toggle">عكس الصورة (Mirror)</string>
     <string name="contact_sheet_grid">صورة مجمّعة (Grid)</string>
+    <string name="video_compare_title">مقارنة فيديوهين</string>
+    <string name="video_compare_pick_a">اختر الفيديو الأول</string>
+    <string name="video_compare_pick_b">اختر الفيديو الثاني</string>
+    <string name="video_compare_pause">إيقاف الكل</string>
+    <string name="wifi_remote_title">تحكم عن بُعد (Wi-Fi)</string>
+    <string name="wifi_remote_running_desc">افتح الرابط التالي من جهاز آخر على نفس شبكة Wi-Fi:</string>
+    <string name="wifi_remote_idle_desc">شغّل خادمًا محليًا خفيفًا للتحكم في التشغيل أو إرسال الملفات عبر الشبكة.</string>
+    <string name="wifi_remote_start">تشغيل الخادم</string>
+    <string name="wifi_remote_stop">إيقاف الخادم</string>
 </resources>
