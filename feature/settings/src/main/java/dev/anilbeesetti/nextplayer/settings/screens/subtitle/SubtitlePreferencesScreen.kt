@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -145,6 +146,24 @@ private fun SubtitlePreferencesScreenContent(
                                 value = SubtitlePreferenceDialog.SubtitleEncodingDialog,
                             ),
                         )
+                    },
+                )
+                var autoTranslateEnAr by remember {
+                    mutableStateOf(
+                        dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                            .isAutoTranslateSubtitlesEnabled(context),
+                    )
+                }
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.subtitle_auto_translate_title),
+                    description = stringResource(id = R.string.subtitle_auto_translate_desc),
+                    icon = NextIcons.Language,
+                    isChecked = autoTranslateEnAr,
+                    onClick = {
+                        val next = !autoTranslateEnAr
+                        autoTranslateEnAr = next
+                        dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                            .setAutoTranslateSubtitlesEnabled(context, next)
                     },
                     isLastItem = true,
                 )

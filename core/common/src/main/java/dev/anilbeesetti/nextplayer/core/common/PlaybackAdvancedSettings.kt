@@ -104,4 +104,20 @@ object PlaybackAdvancedSettingsStore {
             .apply()
         return updated
     }
+
+    private const val KEY_AUTO_TRANSLATE_SUBS = "auto_translate_subs_en_ar"
+
+    fun isAutoTranslateSubtitlesEnabled(context: Context): Boolean = context
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(KEY_AUTO_TRANSLATE_SUBS, false)
+
+    fun setAutoTranslateSubtitlesEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_TRANSLATE_SUBS, enabled)
+            .apply()
+    }
 }

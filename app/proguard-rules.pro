@@ -71,3 +71,7 @@
 -keep class com.yausername.youtubedl_android.** { *; }
 -keep class dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper { *; }
 -dontwarn com.fasterxml.jackson.**
+
+# ML Kit On-Device Translation (optional runtime model download)
+-keep class com.google.mlkit.nl.translate.** { *; }
+-dontwarn com.google.mlkit.nl.translate.**

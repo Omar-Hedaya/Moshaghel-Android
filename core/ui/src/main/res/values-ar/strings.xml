@@ -1166,4 +1166,9 @@
     <string name="focus_mixer_white">ضوضاء بيضاء</string>
     <string name="focus_mixer_brown">ضوضاء بنية</string>
     <string name="focus_mixer_rain">مطر هادئ</string>
+    <string name="subtitle_auto_translate_title">ترجمة الترجمة للعربية تلقائياً (أوفلاين)</string>
+    <string name="subtitle_auto_translate_desc">باستخدام ML Kit على الجهاز (من الإنجليزية للعربية) ويُحمَّل النموذج عند التفعيل فقط</string>
+    <string name="subtitle_generate_arabic_pill">توليد ترجمة عربي</string>
+    <string name="subtitle_translate_done">تم حفظ الترجمة المترجمة في Download/Moshaghel/Subtitles</string>
+    <string name="subtitle_translate_failed">تعذّرت ترجمة ملف الترجمة</string>
 </resources>

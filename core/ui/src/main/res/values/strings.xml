@@ -1145,4 +1145,9 @@
     <string name="focus_mixer_white">White noise</string>
     <string name="focus_mixer_brown">Brown noise</string>
     <string name="focus_mixer_rain">Gentle rain</string>
+    <string name="subtitle_auto_translate_title">Auto-translate subtitles to Arabic (Offline)</string>
+    <string name="subtitle_auto_translate_desc">Uses on-device ML Kit translation (EN to AR); model downloads only when enabled</string>
+    <string name="subtitle_generate_arabic_pill">Generate Arabic subtitle</string>
+    <string name="subtitle_translate_done">Translated subtitle saved to Download/Moshaghel/Subtitles</string>
+    <string name="subtitle_translate_failed">Unable to translate subtitle</string>
 </resources>

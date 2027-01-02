@@ -7,6 +7,9 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -460,6 +463,42 @@ internal fun MediaPlayerContent(
                 onDismiss = { playerTools.lastScreenshotUri = null },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+        run {
+            val currentMediaId = player.currentMediaItem?.mediaId
+            var pillDismissedFor by remember(currentMediaId) { mutableStateOf(false) }
+            val hasAnyTextTrack = remember(player.currentTracks, currentMediaId) {
+                player.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }
+            }
+            if (!hasAnyTextTrack &&
+                !pillDismissedFor &&
+                playerTools.lastScreenshotUri == null &&
+                !playerTools.isAudioOnlyDimActive &&
+                !playerTools.isSmartLockActive &&
+                !playerTools.isPocketModeActive &&
+                pictureInPictureState?.isInPictureInPictureMode != true &&
+                controlsVisibilityState.controlsVisible &&
+                !controlsVisibilityState.controlsLocked
+            ) {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 112.dp),
+                    onClick = {
+                        pillDismissedFor = true
+                        playerTools.activeDialog = ActiveToolDialog.AUTO_SUBTITLES
+                    },
+                ) {
+                    androidx.compose.material3.Text(
+                        text = stringResource(R.string.subtitle_generate_arabic_pill),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
         }
         if (playerTools.isAudioOnlyDimActive) {
             AudioOnlyDimOverlay(
