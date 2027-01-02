@@ -104,11 +104,14 @@ import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.feature.ai.AiAssistantRoute
 import dev.anilbeesetti.nextplayer.feature.capture.CaptureRoute
 import dev.anilbeesetti.nextplayer.feature.more.navigation.MoreRoute
 import dev.anilbeesetti.nextplayer.feature.network.navigation.NetworkRoute
 import dev.anilbeesetti.nextplayer.feature.playlist.navigation.PlaylistListRoute
 import dev.anilbeesetti.nextplayer.feature.videopicker.navigation.MediaPickerRoute
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 
 /**
  * Top-level destinations shown in the bottom bar / nav rail. The first entry is the start (exit)
@@ -142,6 +145,11 @@ enum class TopLevelDestination(
         CaptureRoute,
         NextIcons.Video,
         R.string.capture_tab,
+    ),
+    AI_ASSISTANT(
+        AiAssistantRoute,
+        Icons.Rounded.AutoAwesome,
+        R.string.ai_assistant_tab,
     ),
     MORE(
         MoreRoute,

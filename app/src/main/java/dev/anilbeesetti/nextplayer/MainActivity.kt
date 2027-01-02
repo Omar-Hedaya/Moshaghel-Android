@@ -99,6 +99,7 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.PlaybackOverlay
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import dev.anilbeesetti.nextplayer.feature.player.service.ACTION_EXPAND_PLAYBACK
+import dev.anilbeesetti.nextplayer.feature.ai.aiAssistantEntry
 import dev.anilbeesetti.nextplayer.feature.capture.captureEntry
 import dev.anilbeesetti.nextplayer.navigation.NextNavigationBar
 import dev.anilbeesetti.nextplayer.navigation.NextNavigationRail
@@ -329,6 +330,7 @@ class MainActivity : AppCompatActivity() {
                                 startActivity(playIntent)
                             },
                         )
+                        aiAssistantEntry()
                         settingsNavGraph(backStack = navState.currentStack)
                     }
 

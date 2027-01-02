@@ -1239,4 +1239,26 @@
     <string name="gemini_srt_summary_copied">تم نسخ الملخص</string>
     <string name="social_open_external">فتح في متصفح / 1DM</string>
     <string name="social_open_external_failed">لم يتم العثور على متصفح أو تطبيق تحميل</string>
+    <string name="ai_assistant_tab">المساعد الذكي</string>
+    <string name="ai_clear_chat">مسح المحادثة</string>
+    <string name="ai_chat_cleared">تم مسح المحادثة</string>
+    <string name="ai_empty_title">كيف أستطيع مساعدتك؟</string>
+    <string name="ai_empty_subtitle">اسأل أي سؤال، أو أرفق ملف ترجمة أو صورة، أو استخدم الميكروفون.</string>
+    <string name="ai_thinking">جارٍ التفكير…</string>
+    <string name="ai_input_hint">اكتب سؤالك للمساعد الذكي…</string>
+    <string name="ai_send">إرسال</string>
+    <string name="ai_attach_file">إرفاق ملف أو صورة</string>
+    <string name="ai_attach_failed">تعذّر قراءة الملف المرفق</string>
+    <string name="ai_voice_input">إدخال صوتي</string>
+    <string name="ai_voice_unavailable">التعرف على الصوت غير متاح على هذا الجهاز</string>
+    <string name="ai_voice_offline_notice">يبدو أنك غير متصل بالإنترنت — الإدخال الصوتي يحتاج إنترنت أو حزمة صوت أوفلاين</string>
+    <string name="ai_mic_permission_denied">إذن الميكروفون مطلوب للإدخال الصوتي</string>
+    <string name="ai_copy_code">نسخ الكود</string>
+    <string name="ai_code_copied">تم نسخ الكود</string>
+    <string name="ai_chip_summarize">لخّص آخر فيديو</string>
+    <string name="ai_chip_summarize_prompt">لخّص ملف الترجمة المرفق في نقاط عربية واضحة ومختصرة.</string>
+    <string name="ai_chip_explain_error">اشرح آخر خطأ</string>
+    <string name="ai_chip_explain_error_prompt">اشرح هذا الخطأ ببساطة وأعطني خطوات حله:\n</string>
+    <string name="ai_chip_translate">ترجم نص</string>
+    <string name="ai_chip_translate_prompt">ترجم النص التالي إلى عربية واضحة:\n</string>
 </resources>

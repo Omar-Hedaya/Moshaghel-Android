@@ -1218,4 +1218,26 @@
     <string name="gemini_srt_summary_copied">Summary copied</string>
     <string name="social_open_external">Open in Browser / 1DM</string>
     <string name="social_open_external_failed">No browser or downloader app found</string>
+    <string name="ai_assistant_tab">AI Assistant</string>
+    <string name="ai_clear_chat">Clear Chat</string>
+    <string name="ai_chat_cleared">Chat cleared</string>
+    <string name="ai_empty_title">How can I help you?</string>
+    <string name="ai_empty_subtitle">Ask anything, attach subtitles or screenshots, or use voice input.</string>
+    <string name="ai_thinking">Thinking…</string>
+    <string name="ai_input_hint">Ask the AI Assistant…</string>
+    <string name="ai_send">Send</string>
+    <string name="ai_attach_file">Attach file or image</string>
+    <string name="ai_attach_failed">Could not read attachment</string>
+    <string name="ai_voice_input">Voice input</string>
+    <string name="ai_voice_unavailable">Voice recognition is not available on this device</string>
+    <string name="ai_voice_offline_notice">You appear offline — voice recognition requires internet or offline speech packs</string>
+    <string name="ai_mic_permission_denied">Microphone permission is required for voice input</string>
+    <string name="ai_copy_code">Copy Code</string>
+    <string name="ai_code_copied">Code copied</string>
+    <string name="ai_chip_summarize">Summarize latest video</string>
+    <string name="ai_chip_summarize_prompt">Summarize the attached subtitle file in clear bullet points.</string>
+    <string name="ai_chip_explain_error">Explain last error</string>
+    <string name="ai_chip_explain_error_prompt">Explain this error simply and give me steps to fix it:\n</string>
+    <string name="ai_chip_translate">Translate text</string>
+    <string name="ai_chip_translate_prompt">Translate the following text into clear Arabic:\n</string>
 </resources>

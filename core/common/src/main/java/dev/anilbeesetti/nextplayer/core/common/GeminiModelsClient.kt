@@ -104,18 +104,38 @@ object GeminiModelsClient {
         apiKey: String,
         modelId: String,
         prompt: String,
+    ): String = generateMultimodalSync(
+        apiKey = apiKey,
+        modelId = modelId,
+        prompt = prompt,
+        imageBase64 = null,
+        imageMimeType = null,
+    )
+
+    fun generateMultimodalSync(
+        apiKey: String,
+        modelId: String,
+        prompt: String,
+        imageBase64: String? = null,
+        imageMimeType: String? = null,
     ): String {
         val key = apiKey.trim()
         if (key.isEmpty()) error("يرجى إدخال مفتاح Gemini API أولاً")
         val url = URL(buildGenerateContentUrl(modelId, key))
+        val parts = JSONArray().put(JSONObject().put("text", prompt))
+        if (!imageBase64.isNullOrBlank() && !imageMimeType.isNullOrBlank()) {
+            parts.put(
+                JSONObject().put(
+                    "inline_data",
+                    JSONObject()
+                        .put("mime_type", imageMimeType)
+                        .put("data", imageBase64),
+                ),
+            )
+        }
         val bodyJson = JSONObject().put(
             "contents",
-            JSONArray().put(
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", prompt)),
-                ),
-            ),
+            JSONArray().put(JSONObject().put("parts", parts)),
         ).toString()
 
         val conn = (url.openConnection() as HttpURLConnection).apply {
