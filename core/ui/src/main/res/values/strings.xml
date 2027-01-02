@@ -1025,4 +1025,17 @@
     <string name="video_color_brightness">Brightness</string>
     <string name="video_color_contrast">Contrast</string>
     <string name="video_color_saturation">Saturation</string>
+    <string name="subtitle_encoding_title">Subtitle encoding</string>
+    <string name="subtitle_encoding_auto">Auto</string>
+    <string name="subtitle_encoding_utf8">UTF-8</string>
+    <string name="subtitle_encoding_cp1256">Windows-1256 (Arabic)</string>
+    <string name="subtitle_online_search_button">Search subtitles online</string>
+    <string name="cloud_drive_pick_button">Stream from Google Drive / Cloud</string>
+    <string name="recent_streams_title">Recent streams</string>
+    <string name="audio_passthrough_title">Audio Passthrough (Dolby / DTS)</string>
+    <string name="audio_passthrough_desc">Pass raw audio to supported external HDMI, USB, or Bluetooth devices (off for phone speakers)</string>
+    <string name="auto_frame_rate_title">Auto Frame Rate (AFR)</string>
+    <string name="auto_frame_rate_desc">Match display refresh rate to video frame rate on supported screens (e.g. 120Hz)</string>
+    <string name="library_poster_view_title">Poster / card view</string>
+    <string name="library_poster_view_desc">Show richer cards with resolution, codec, and duration badges in the library</string>
 </resources>

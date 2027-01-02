@@ -262,6 +262,59 @@ fun BoxScope.SubtitleSelectorView(
                 onValueChangeFinished = subtitleOptionsState::finishDelayAdjustment,
                 valueRange = -2000f..2000f,
             )
+            Spacer(modifier = Modifier.size(10.dp))
+            run {
+                val encContext = LocalContext.current
+                var encodingMode by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(
+                        dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                            .loadSubtitleEncoding(encContext),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.subtitle_encoding_title),
+                    style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        dev.anilbeesetti.nextplayer.core.common.SubtitleEncodingMode.AUTO to R.string.subtitle_encoding_auto,
+                        dev.anilbeesetti.nextplayer.core.common.SubtitleEncodingMode.UTF_8 to R.string.subtitle_encoding_utf8,
+                        dev.anilbeesetti.nextplayer.core.common.SubtitleEncodingMode.WINDOWS_1256 to R.string.subtitle_encoding_cp1256,
+                    ).forEach { (mode, labelRes) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = encodingMode == mode,
+                            onClick = {
+                                encodingMode = mode
+                                dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                    .saveSubtitleEncoding(encContext, mode)
+                            },
+                            label = { Text(text = stringResource(labelRes)) },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.size(8.dp))
+                FilledTonalButton(
+                    onClick = {
+                        val title = player.currentMediaItem?.mediaMetadata?.title?.toString()
+                            ?.ifBlank { null }
+                            ?: ""
+                        val encoded = java.net.URLEncoder.encode(title.trim(), "UTF-8")
+                        val url = "https://www.opensubtitles.org/en/search2/sublanguageid-ara,eng/moviename-$encoded"
+                        val browserIntent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(url),
+                        )
+                        runCatching { encContext.startActivity(browserIntent) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.subtitle_online_search_button))
+                }
+            }
+            Spacer(modifier = Modifier.size(8.dp))
             val liveCueText = player.currentCues.cues
                 .mapNotNull { it.text?.toString()?.trim() }
                 .filter { it.isNotEmpty() }

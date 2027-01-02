@@ -1046,4 +1046,17 @@
     <string name="video_color_brightness">السطوع</string>
     <string name="video_color_contrast">التباين</string>
     <string name="video_color_saturation">التشبع</string>
+    <string name="subtitle_encoding_title">ترميز الترجمة</string>
+    <string name="subtitle_encoding_auto">تلقائي</string>
+    <string name="subtitle_encoding_utf8">UTF-8</string>
+    <string name="subtitle_encoding_cp1256">Windows-1256 (عربي قديم)</string>
+    <string name="subtitle_online_search_button">بحث عن ترجمة</string>
+    <string name="cloud_drive_pick_button">بث من Google Drive / السحابة</string>
+    <string name="recent_streams_title">الروابط الأخيرة</string>
+    <string name="audio_passthrough_title">تمرير الصوت الخام (Passthrough)</string>
+    <string name="audio_passthrough_desc">تمرير Dolby / DTS لأجهزة HDMI أو USB أو Bluetooth الداعمة (معطّل لسماعة الهاتف)</string>
+    <string name="auto_frame_rate_title">مزامنة معدل الإطارات (AFR)</string>
+    <string name="auto_frame_rate_desc">ضبط تردد الشاشة تلقائيًا مع معدل إطارات الفيديو على الشاشات الداعمة (مثل 120Hz)</string>
+    <string name="library_poster_view_title">عرض البطاقات / البوسترات</string>
+    <string name="library_poster_view_desc">عرض بطاقات أوضح مع شارات الدقة والترميز والمدة داخل المكتبة</string>
 </resources>

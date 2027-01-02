@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -217,6 +218,27 @@ private fun PlayerPreferencesScreenContent(
                     isChecked = state.preferences.enableTunneledPlayback,
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleTunneledPlayback) },
                 )
+                run {
+                    val afrContext = LocalContext.current
+                    var afrEnabled by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .isAutoFrameRateEnabled(afrContext),
+                        )
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.auto_frame_rate_title),
+                        description = stringResource(id = R.string.auto_frame_rate_desc),
+                        icon = NextIcons.Timer,
+                        isChecked = afrEnabled,
+                        onClick = {
+                            val next = !afrEnabled
+                            afrEnabled = next
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .setAutoFrameRateEnabled(afrContext, next)
+                        },
+                    )
+                }
                 if (LocalContext.current.isPipFeatureSupported) {
                     PreferenceSwitch(
                         title = stringResource(id = R.string.pip_settings),

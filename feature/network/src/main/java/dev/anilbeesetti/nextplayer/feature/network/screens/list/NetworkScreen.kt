@@ -131,15 +131,75 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 item {
-                    NetworkStreamCard(
-                        url = streamUrl,
-                        onUrlChange = { streamUrl = it },
-                        onOpenStream = {
-                            onAction(NetworkAction.OpenStream(trimmedStreamUrl.toUri()))
-                        },
-                        enabled = trimmedStreamUrl.isNotEmpty(),
-                        fabUpFocusRequester = fabUpFocusRequester,
-                    )
+                    val netContext = androidx.compose.ui.platform.LocalContext.current
+                    var recentStreams by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .loadRecentStreams(netContext),
+                        )
+                    }
+                    val cloudDocLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    ) { uri ->
+                        if (uri != null) {
+                            runCatching {
+                                netContext.contentResolver.takePersistableUriPermission(
+                                    uri,
+                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                )
+                            }
+                            onAction(NetworkAction.OpenStream(uri))
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NetworkStreamCard(
+                            url = streamUrl,
+                            onUrlChange = { streamUrl = it },
+                            onOpenStream = {
+                                val resolved = dev.anilbeesetti.nextplayer.feature.network.moshaghel
+                                    .GoogleDriveStreamHelper.toDirectStreamUrl(trimmedStreamUrl)
+                                    ?: trimmedStreamUrl
+                                recentStreams = dev.anilbeesetti.nextplayer.core.common
+                                    .PlaybackAdvancedSettingsStore.addRecentStream(netContext, resolved)
+                                onAction(NetworkAction.OpenStream(resolved.toUri()))
+                            },
+                            enabled = trimmedStreamUrl.isNotEmpty(),
+                            fabUpFocusRequester = fabUpFocusRequester,
+                        )
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { cloudDocLauncher.launch(arrayOf("video/*", "audio/*")) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(text = stringResource(R.string.cloud_drive_pick_button))
+                        }
+                        if (recentStreams.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.recent_streams_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                recentStreams.forEach { recent ->
+                                    item(key = "recent_$recent") {
+                                        androidx.compose.material3.AssistChip(
+                                            onClick = {
+                                                onAction(NetworkAction.OpenStream(recent.toUri()))
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = recent.substringAfterLast('/').take(28)
+                                                        .ifBlank { recent.take(28) },
+                                                    maxLines = 1,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (showEmptyState) {
                     item { NetworkEmptyState() }

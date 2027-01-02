@@ -191,8 +191,29 @@ private fun MediaLibraryPreferencesScreenContent(
                     onClick = {
                         onAction(MediaLibraryPreferencesUiEvent.ToggleIncludeNetworkWatchHistory)
                     },
-                    isLastItem = true,
                 )
+                run {
+                    val posterContext = androidx.compose.ui.platform.LocalContext.current
+                    var posterEnabled by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .isPosterCardViewEnabled(posterContext),
+                        )
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.library_poster_view_title),
+                        description = stringResource(id = R.string.library_poster_view_desc),
+                        icon = NextIcons.DashBoard,
+                        isChecked = posterEnabled,
+                        onClick = {
+                            val next = !posterEnabled
+                            posterEnabled = next
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .setPosterCardViewEnabled(posterContext, next)
+                        },
+                        isLastItem = true,
+                    )
+                }
             }
 
             ListSectionTitle(text = stringResource(id = R.string.thumbnail))

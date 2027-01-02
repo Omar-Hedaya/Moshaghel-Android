@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -146,8 +147,29 @@ private fun AudioPreferencesScreenContent(
                     icon = NextIcons.VolumeUp,
                     isChecked = state.preferences.enableVolumeBoost,
                     onClick = { onAction(AudioPreferencesUiEvent.ToggleVolumeBoost) },
-                    isLastItem = true,
                 )
+                run {
+                    val passthroughContext = androidx.compose.ui.platform.LocalContext.current
+                    var passthroughEnabled by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .isAudioPassthroughEnabled(passthroughContext),
+                        )
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.audio_passthrough_title),
+                        description = stringResource(id = R.string.audio_passthrough_desc),
+                        icon = NextIcons.Headset,
+                        isChecked = passthroughEnabled,
+                        onClick = {
+                            val next = !passthroughEnabled
+                            passthroughEnabled = next
+                            dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                .setAudioPassthroughEnabled(passthroughContext, next)
+                        },
+                        isLastItem = true,
+                    )
+                }
             }
         }
 
