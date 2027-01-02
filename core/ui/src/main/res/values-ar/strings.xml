@@ -1114,4 +1114,11 @@
     <string name="gesture_slot_right_vertical">السحب الرأسي (يمين)</string>
     <string name="gesture_action_disabled">معطّل</string>
     <string name="bt_audio_delay_title">تعويض تأخير صوت البلوتوث</string>
+    <string name="lyrics_lrc_title">كلمات متزامنة (.lrc)</string>
+    <string name="lyrics_pick_lrc">اختر ملف .lrc</string>
+    <string name="lyrics_empty">لا توجد كلمات محمّلة. ضع ملف .lrc بنفس الاسم داخل Download/Moshaghel/Subtitles/ أو اختره يدويًا.</string>
+    <string name="audio_crossfade_title">تداخل صوتي (Crossfade)</string>
+    <string name="audio_crossfade_off">إيقاف</string>
+    <string name="audio_mono_title">دمج الصوت (Mono)</string>
+    <string name="audio_mono_desc">دمج القناتين اليسرى واليمنى في قناة واحدة للاستماع بسماعة واحدة</string>
 </resources>

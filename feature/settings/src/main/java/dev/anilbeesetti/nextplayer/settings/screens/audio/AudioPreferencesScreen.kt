@@ -211,7 +211,51 @@ private fun AudioPreferencesScreenContent(
                         ) {
                             androidx.compose.material3.Text(text = stringResource(id = R.string.reset))
                         }
+                        var crossfadeSec by remember {
+                            androidx.compose.runtime.mutableIntStateOf(
+                                dev.anilbeesetti.nextplayer.core.common.AudioPolishPreferencesStore
+                                    .loadCrossfadeSeconds(passthroughContext),
+                            )
+                        }
+                        androidx.compose.material3.Text(
+                            text = if (crossfadeSec == 0) {
+                                "${stringResource(id = R.string.audio_crossfade_title)}: ${stringResource(id = R.string.audio_crossfade_off)}"
+                            } else {
+                                "${stringResource(id = R.string.audio_crossfade_title)}: \u200E${crossfadeSec}s\u200E"
+                            },
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        )
+                        androidx.compose.material3.Slider(
+                            value = crossfadeSec.toFloat(),
+                            onValueChange = { raw ->
+                                val sec = raw.toInt().coerceIn(0, 5)
+                                crossfadeSec = sec
+                                dev.anilbeesetti.nextplayer.core.common.AudioPolishPreferencesStore
+                                    .saveCrossfadeSeconds(passthroughContext, sec)
+                            },
+                            valueRange = 0f..5f,
+                            steps = 4,
+                        )
                     }
+                    var monoEnabled by remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.AudioPolishPreferencesStore
+                                .isMonoAudioEnabled(passthroughContext),
+                        )
+                    }
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.audio_mono_title),
+                        description = stringResource(id = R.string.audio_mono_desc),
+                        icon = NextIcons.Audio,
+                        isChecked = monoEnabled,
+                        onClick = {
+                            val next = !monoEnabled
+                            monoEnabled = next
+                            dev.anilbeesetti.nextplayer.core.common.AudioPolishPreferencesStore
+                                .setMonoAudioEnabled(passthroughContext, next)
+                        },
+                        isLastItem = true,
+                    )
                 }
             }
         }

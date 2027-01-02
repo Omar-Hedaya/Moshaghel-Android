@@ -137,6 +137,7 @@ class PlayerToolsController(
     var subtitlePinchScale by mutableStateOf(1f)
     var isVideoMirrored by mutableStateOf(false)
     var showWifiRemoteDialog by mutableStateOf(false)
+    var showLyricsDialog by mutableStateOf(false)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),

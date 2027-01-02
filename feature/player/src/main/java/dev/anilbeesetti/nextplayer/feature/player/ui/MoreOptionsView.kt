@@ -605,6 +605,15 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.lyrics_lrc_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.lyrics_lrc_title),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = {
+                            playerTools.showLyricsDialog = true
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),

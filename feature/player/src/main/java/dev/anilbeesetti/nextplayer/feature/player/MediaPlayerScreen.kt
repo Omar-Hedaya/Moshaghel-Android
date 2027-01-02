@@ -534,6 +534,49 @@ internal fun MediaPlayerContent(
                 )
             }
         }
+        run {
+            var lrcLines by remember {
+                mutableStateOf<List<dev.anilbeesetti.nextplayer.feature.player.moshaghel.LrcLine>>(emptyList())
+            }
+            var lrcPosMs by remember { mutableStateOf(0L) }
+            val lrcPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri != null) {
+                    lrcLines = dev.anilbeesetti.nextplayer.feature.player.moshaghel.LrcParser
+                        .loadFromUri(context, uri)
+                }
+            }
+            LaunchedEffect(playerTools.showLyricsDialog) {
+                if (playerTools.showLyricsDialog && lrcLines.isEmpty()) {
+                    val title = player.currentMediaItem?.mediaMetadata?.title?.toString()
+                    val matched = dev.anilbeesetti.nextplayer.feature.player.moshaghel.LrcParser
+                        .findMatchingLrcInSubtitles(context, title)
+                    if (matched != null) {
+                        lrcLines = dev.anilbeesetti.nextplayer.feature.player.moshaghel.LrcParser
+                            .loadFromUri(context, android.net.Uri.fromFile(matched))
+                    }
+                }
+                while (playerTools.showLyricsDialog) {
+                    lrcPosMs = player.currentPosition
+                    delay(250L)
+                }
+            }
+            if (playerTools.showLyricsDialog) {
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.SyncedLyricsDialog(
+                    lines = lrcLines,
+                    currentPositionMs = lrcPosMs,
+                    onSeekTo = { ts ->
+                        if (player.isCurrentMediaItemSeekable) {
+                            player.seekTo(ts)
+                            lrcPosMs = ts
+                        }
+                    },
+                    onPickLrcFile = { lrcPicker.launch(arrayOf("*/*")) },
+                    onDismiss = { playerTools.showLyricsDialog = false },
+                )
+            }
+        }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==
                 dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode.FFMPEG

@@ -1093,4 +1093,11 @@
     <string name="gesture_slot_right_vertical">Right vertical swipe</string>
     <string name="gesture_action_disabled">Disabled</string>
     <string name="bt_audio_delay_title">Bluetooth audio delay</string>
+    <string name="lyrics_lrc_title">Synced Lyrics (.lrc)</string>
+    <string name="lyrics_pick_lrc">Open .lrc file</string>
+    <string name="lyrics_empty">No .lrc lyrics loaded. Place a matching .lrc file in Download/Moshaghel/Subtitles/ or pick one manually.</string>
+    <string name="audio_crossfade_title">Crossfade</string>
+    <string name="audio_crossfade_off">Off</string>
+    <string name="audio_mono_title">Mono audio mix</string>
+    <string name="audio_mono_desc">Downmix stereo L+R channels to mono for single-earbud listening</string>
 </resources>
