@@ -13,7 +13,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,6 +63,15 @@ fun PlayerContentFrame(
     displayAspectRatio: Float? = null,
 ) {
     val presentationState = rememberPresentationState(player = player)
+    val orientation = LocalConfiguration.current.orientation
+    var lastOrientation by remember { mutableIntStateOf(orientation) }
+    LaunchedEffect(orientation) {
+        if (orientation != lastOrientation) {
+            lastOrientation = orientation
+            videoZoomAndContentScaleState.resetZoomForOrientationChange()
+        }
+    }
+
     val isInPictureInPictureMode = pictureInPictureState.isInPictureInPictureMode
     val videoContentScale = videoZoomAndContentScaleState.videoContentScale
     val constrainOriginalSize = isInPictureInPictureMode &&
@@ -64,6 +79,23 @@ fun PlayerContentFrame(
     val deviceInfo = rememberDeviceInfo(player)
     val isMirrored = dev.anilbeesetti.nextplayer.feature.player.moshaghel
         .LocalPlayerTools.current?.isVideoMirrored == true
+    val density = LocalDensity.current
+    val effectiveSourceSizeDp = presentationState.videoSizeDp?.let { size ->
+        if (size.width > 0f && size.height > 0f) {
+            with(density) {
+                size.copy(
+                    width = (
+                        displayAspectRatio?.takeIf { it > 0f }?.let {
+                            size.height * it
+                        } ?: size.width
+                        ).toDp().value,
+                    height = size.height.toDp().value,
+                )
+            }
+        } else {
+            null
+        }
+    }
     val videoModifier = Modifier
         .resizeWithContentScale(
             contentScale = if (constrainOriginalSize) {
@@ -71,18 +103,7 @@ fun PlayerContentFrame(
             } else {
                 videoContentScale.toContentScale()
             },
-            sourceSizeDp = presentationState.videoSizeDp?.let { size ->
-                size.copy(
-                    width = with(LocalDensity.current) {
-                        (
-                            displayAspectRatio?.let {
-                                size.height * it
-                            } ?: size.width
-                            ).toDp().value
-                    },
-                    height = with(LocalDensity.current) { size.height.toDp().value },
-                )
-            },
+            sourceSizeDp = effectiveSourceSizeDp,
         )
         .graphicsLayer {
             scaleX = if (isMirrored) {
@@ -94,7 +115,12 @@ fun PlayerContentFrame(
             translationX = videoZoomAndContentScaleState.offset.x
             translationY = videoZoomAndContentScaleState.offset.y
         }
-    Box(modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
         dev.anilbeesetti.nextplayer.feature.player.moshaghel.AmbientGlowBackdrop(
             enabled = dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
                 .isAmbientGlowEnabled(androidx.compose.ui.platform.LocalContext.current),

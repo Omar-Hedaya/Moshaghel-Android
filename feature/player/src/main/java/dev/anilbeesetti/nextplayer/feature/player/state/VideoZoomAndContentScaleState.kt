@@ -113,6 +113,20 @@ class VideoZoomAndContentScaleState(
         updateVideoScaleMetadataAndSendEvent(zoom = 1f)
     }
 
+    /**
+     * Resets transient pinch-to-zoom and pan offsets when screen orientation changes so
+     * vertical (9:16) videos recalculate cleanly against the new container bounds.
+     * Leaves [videoContentScale] untouched so BEST_FIT (or explicit user choice) is preserved.
+     */
+    fun resetZoomForOrientationChange() {
+        if (zoom == 1f && offset == Offset.Zero && !isZooming) return
+        zoomRevision++
+        zoom = 1f
+        offset = Offset.Zero
+        isZooming = false
+        updateVideoScaleMetadataAndSendEvent(zoom = 1f)
+    }
+
     private fun showContentScaleIndicator() {
         showContentScaleJob?.cancel()
         showContentScaleIndicator = true
