@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.moshaghel
 
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import kotlin.math.roundToLong
 
@@ -38,7 +39,24 @@ object FrameStepHelper {
         forward: Boolean,
     ) {
         if (!player.isCurrentMediaItemSeekable) return
-        val fps = runCatching { player.videoFormat?.frameRate ?: 0f }.getOrDefault(0f)
+        val fps = runCatching {
+            val videoGroup = player.currentTracks.groups.firstOrNull { group ->
+                group.type == C.TRACK_TYPE_VIDEO && group.isSelected
+            }
+            var detected = 0f
+            if (videoGroup != null) {
+                for (i in 0 until videoGroup.length) {
+                    if (videoGroup.isTrackSelected(i)) {
+                        val fr = videoGroup.getTrackFormat(i).frameRate
+                        if (fr > 0f && !fr.isNaN() && !fr.isInfinite()) {
+                            detected = fr
+                            break
+                        }
+                    }
+                }
+            }
+            if (detected > 0f) detected else 30f
+        }.getOrDefault(30f)
         if (player.isPlaying) {
             player.pause()
         }
