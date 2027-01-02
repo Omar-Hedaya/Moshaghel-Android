@@ -62,6 +62,8 @@ fun PlayerContentFrame(
     val constrainOriginalSize = isInPictureInPictureMode &&
         videoContentScale == VideoContentScale.HUNDRED_PERCENT
     val deviceInfo = rememberDeviceInfo(player)
+    val isMirrored = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+        .LocalPlayerTools.current?.isVideoMirrored == true
     val videoModifier = Modifier
         .resizeWithContentScale(
             contentScale = if (constrainOriginalSize) {
@@ -83,7 +85,11 @@ fun PlayerContentFrame(
             },
         )
         .graphicsLayer {
-            scaleX = videoZoomAndContentScaleState.zoom
+            scaleX = if (isMirrored) {
+                -videoZoomAndContentScaleState.zoom
+            } else {
+                videoZoomAndContentScaleState.zoom
+            }
             scaleY = videoZoomAndContentScaleState.zoom
             translationX = videoZoomAndContentScaleState.offset.x
             translationY = videoZoomAndContentScaleState.offset.y

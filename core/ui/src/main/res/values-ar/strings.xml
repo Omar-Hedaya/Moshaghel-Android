@@ -1064,4 +1064,6 @@
     <string name="continue_watching_title">أكمل المشاهدة</string>
     <string name="widget_last_video">آخر فيديو</string>
     <string name="widget_start_record">بدء التسجيل</string>
+    <string name="video_mirror_toggle">عكس الصورة (Mirror)</string>
+    <string name="contact_sheet_grid">صورة مجمّعة (Grid)</string>
 </resources>

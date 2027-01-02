@@ -1043,4 +1043,6 @@
     <string name="continue_watching_title">Continue watching</string>
     <string name="widget_last_video">Last Video</string>
     <string name="widget_start_record">Record</string>
+    <string name="video_mirror_toggle">Mirror / Flip</string>
+    <string name="contact_sheet_grid">Grid Sheet</string>
 </resources>

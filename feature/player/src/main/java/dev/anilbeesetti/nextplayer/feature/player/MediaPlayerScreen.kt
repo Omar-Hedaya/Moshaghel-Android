@@ -320,6 +320,7 @@ internal fun MediaPlayerContent(
         if (mode is SleepTimerMode.Countdown) {
             if (mode.remainingSeconds <= 0L) {
                 player.pause()
+                player.volume = 1f
                 playerTools.sleepTimerMode = SleepTimerMode.Off
                 Toast.makeText(
                     context,
@@ -327,6 +328,8 @@ internal fun MediaPlayerContent(
                     Toast.LENGTH_SHORT,
                 ).show()
             } else {
+                player.volume = dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                    .SleepTimerFadeHelper.computeFadeVolume(mode.remainingSeconds)
                 delay(1_000L)
                 val current = playerTools.sleepTimerMode
                 if (current is SleepTimerMode.Countdown) {
@@ -335,6 +338,8 @@ internal fun MediaPlayerContent(
                     )
                 }
             }
+        } else {
+            player.volume = 1f
         }
     }
     LaunchedEffect(

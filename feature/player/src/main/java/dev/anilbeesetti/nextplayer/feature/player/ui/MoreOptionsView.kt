@@ -539,6 +539,47 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.video_mirror_toggle) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.video_mirror_toggle),
+                        painter = rememberVectorPainter(NextIcons.Rotation),
+                        onClick = {
+                            playerTools.isVideoMirrored = !playerTools.isVideoMirrored
+                        },
+                    )
+                }
+                item(key = R.string.contact_sheet_grid) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.contact_sheet_grid),
+                        painter = rememberVectorPainter(NextIcons.DashBoard),
+                        onClick = {
+                            val uri = playerTools.currentMediaUri ?: return@MoreOptionButton
+                            scope.launch {
+                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                        .ContactSheetGenerator.generateAndSave(
+                                            context = context,
+                                            mediaUri = uri,
+                                        )
+                                }
+                                res.onSuccess { saved ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.storage_saved_to,
+                                            dev.anilbeesetti.nextplayer.core.common.storage
+                                                .MoshaghelStorageManager.displaySavedPath(
+                                                    saved.folder,
+                                                    saved.fileName,
+                                                ),
+                                        ),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),
