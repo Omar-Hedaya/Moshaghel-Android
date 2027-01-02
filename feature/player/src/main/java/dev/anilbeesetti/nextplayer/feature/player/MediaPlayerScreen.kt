@@ -667,6 +667,25 @@ internal fun MediaPlayerContent(
                     onDismiss = { playerTools.showSkipIntroDialog = false },
                 )
             }
+            if (playerTools.showMediaTagsDialog) {
+                val uriKey = playerTools.currentMediaUri?.toString()
+                val initialTag = remember(uriKey) {
+                    dev.anilbeesetti.nextplayer.core.common.MediaTagsStore.load(context, uriKey)
+                }
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.MediaTagsEditorDialog(
+                    initial = initialTag,
+                    onSave = { updated ->
+                        dev.anilbeesetti.nextplayer.core.common.MediaTagsStore
+                            .save(context, uriKey, updated)
+                    },
+                    onDismiss = { playerTools.showMediaTagsDialog = false },
+                )
+            }
+            if (playerTools.isPocketModeActive) {
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.PocketModeOverlay(
+                    onUnlock = { playerTools.isPocketModeActive = false },
+                )
+            }
         }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==

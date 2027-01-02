@@ -678,6 +678,20 @@ private fun MoreOptionsButtons(
                         onClick = { playerTools.showSkipIntroDialog = true },
                     )
                 }
+                item(key = R.string.pocket_mode_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.pocket_mode_title),
+                        painter = rememberVectorPainter(NextIcons.DarkMode),
+                        onClick = { playerTools.isPocketModeActive = true },
+                    )
+                }
+                item(key = R.string.media_tags_editor_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.media_tags_editor_title),
+                        painter = rememberVectorPainter(NextIcons.Edit),
+                        onClick = { playerTools.showMediaTagsDialog = true },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),

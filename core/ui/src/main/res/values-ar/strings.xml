@@ -1141,4 +1141,13 @@
     <string name="storage_cleaner_desc">حذف الملفات المؤقتة/.part والمكررة تمامًا داخل Download/Moshaghel/</string>
     <string name="storage_cleaner_clean">المساحة نظيفة بالفعل</string>
     <string name="storage_cleaner_done">تم حذف %1$d عنصر (تم توفير %2$s)</string>
+    <string name="cloud_sync_title">مزامنة سحابية (إعدادات وسجل المشاهدة)</string>
+    <string name="cloud_sync_desc">اختر مجلد Google Drive / SAF لمزامنة النسخ الاحتياطي JSON بخصوصية تامة</string>
+    <string name="cloud_sync_connected">تم ربط مجلد المزامنة السحابية</string>
+    <string name="media_tags_editor_title">تعديل بيانات الملف (Tags)</string>
+    <string name="media_tags_title_field">العنوان</string>
+    <string name="media_tags_artist_field">الفنان / المحاضر</string>
+    <string name="media_tags_album_field">الألبوم / المقرر</string>
+    <string name="pocket_mode_title">وضع الجيب (شاشة سوداء مطفية)</string>
+    <string name="pocket_mode_unlock_hint">اضغط مطوّلًا في أي مكان للفتح</string>
 </resources>

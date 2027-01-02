@@ -284,6 +284,33 @@ private fun GeneralPreferencesScreenContent(
                         }
                     },
                 )
+                val cloudSyncLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocumentTree(),
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            backupContext.contentResolver.takePersistableUriPermission(
+                                uri,
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                            )
+                        }
+                        dev.anilbeesetti.nextplayer.core.common.CloudSyncPreferencesStore
+                            .setFolderUri(backupContext, uri.toString())
+                        Toast.makeText(
+                            backupContext,
+                            backupContext.getString(R.string.cloud_sync_connected),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(R.string.cloud_sync_title),
+                    description = stringResource(R.string.cloud_sync_desc),
+                    icon = NextIcons.Cloud,
+                    enabled = !state.isBusy,
+                    onClick = { cloudSyncLauncher.launch(null) },
+                )
                 ClickablePreferenceItem(
                     title = stringResource(R.string.data_backup_import),
                     description = stringResource(R.string.data_backup_import_desc),

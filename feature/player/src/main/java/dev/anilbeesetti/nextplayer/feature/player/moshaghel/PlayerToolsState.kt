@@ -140,6 +140,8 @@ class PlayerToolsController(
     var showLyricsDialog by mutableStateOf(false)
     var showWatchPartyDialog by mutableStateOf(false)
     var showSkipIntroDialog by mutableStateOf(false)
+    var isPocketModeActive by mutableStateOf(false)
+    var showMediaTagsDialog by mutableStateOf(false)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),
