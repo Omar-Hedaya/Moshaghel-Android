@@ -1070,4 +1070,18 @@
     <string name="ytdlp_update_desc">Refresh extractor rules for YouTube, Facebook, Instagram, and TikTok</string>
     <string name="ytdlp_update_done">yt-dlp updated</string>
     <string name="ytdlp_update_failed">Could not update yt-dlp</string>
+    <string name="social_data_saver">Data Saver</string>
+    <string name="social_download_playlist">Download full playlist</string>
+    <string name="ytdlp_cookies_import">Import cookies.txt</string>
+    <string name="ytdlp_cookies_delete">Delete cookies</string>
+    <string name="ytdlp_cookies_imported">cookies.txt saved privately</string>
+    <string name="ytdlp_cookies_failed">Could not import cookies.txt</string>
+    <string name="ytdlp_cookies_deleted">cookies.txt deleted</string>
+    <string name="osd_customize_title">OSD Indicators</string>
+    <string name="osd_volume">Volume</string>
+    <string name="osd_brightness">Brightness</string>
+    <string name="osd_zoom">Zoom</string>
+    <string name="osd_seek_time">Seek time</string>
+    <string name="osd_opacity">Opacity</string>
+    <string name="osd_size">Size</string>
 </resources>

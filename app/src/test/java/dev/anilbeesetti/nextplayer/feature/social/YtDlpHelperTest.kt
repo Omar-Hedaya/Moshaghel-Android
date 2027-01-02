@@ -27,4 +27,18 @@ class YtDlpHelperTest {
         assertTrue(SocialQuality.AUDIO_ONLY.isAudioOnly)
         assertTrue(SocialQuality.Q720P.formatSelector.contains("720"))
     }
+
+    @Test
+    fun detectsPlaylistUrlsAndDataSaverQuality() {
+        assertTrue(YtDlpHelper.isPlaylistUrl("https://www.youtube.com/playlist?list=PL123456"))
+        assertTrue(YtDlpHelper.isPlaylistUrl("https://www.youtube.com/watch?v=abc&list=PL999"))
+        assertEquals(
+            SocialQuality.Q360P,
+            YtDlpHelper.resolveDataSaverQuality(true, isMeteredConnection = true, SocialQuality.Q1080P),
+        )
+        assertEquals(
+            SocialQuality.Q1080P,
+            YtDlpHelper.resolveDataSaverQuality(true, isMeteredConnection = false, SocialQuality.Q360P),
+        )
+    }
 }

@@ -1091,4 +1091,18 @@
     <string name="ytdlp_update_desc">تحديث دعم يوتيوب وفيسبوك وإنستغرام وتيك توك بدون إعادة بناء التطبيق</string>
     <string name="ytdlp_update_done">تم تحديث yt-dlp</string>
     <string name="ytdlp_update_failed">تعذّر تحديث yt-dlp</string>
+    <string name="social_data_saver">وضع توفير الباقة</string>
+    <string name="social_download_playlist">تحميل القائمة كاملة</string>
+    <string name="ytdlp_cookies_import">استيراد ملف cookies.txt</string>
+    <string name="ytdlp_cookies_delete">حذف الكوكيز</string>
+    <string name="ytdlp_cookies_imported">تم استيراد cookies.txt بأمان</string>
+    <string name="ytdlp_cookies_failed">تعذّر استيراد cookies.txt</string>
+    <string name="ytdlp_cookies_deleted">تم حذف الكوكيز</string>
+    <string name="osd_customize_title">تخصيص المؤشرات (OSD)</string>
+    <string name="osd_volume">الصوت</string>
+    <string name="osd_brightness">السطوع</string>
+    <string name="osd_zoom">التكبير</string>
+    <string name="osd_seek_time">وقت التقديم</string>
+    <string name="osd_opacity">الشفافية</string>
+    <string name="osd_size">الحجم</string>
 </resources>

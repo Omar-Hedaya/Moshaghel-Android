@@ -111,6 +111,39 @@ private fun SocialLinkScreen(
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var parsedMedia by remember { mutableStateOf<ParsedSocialMedia?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var dataSaverEnabled by remember { mutableStateOf(false) }
+    var hasCookies by remember { mutableStateOf(YtDlpHelper.hasCookies(context)) }
+    val isPlaylist = remember(urlInput) { YtDlpHelper.isPlaylistUrl(urlInput) }
+
+    val cookiesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    YtDlpHelper.importCookies(context, uri)
+                }
+                hasCookies = YtDlpHelper.hasCookies(context)
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (res.isSuccess) R.string.ytdlp_cookies_imported else R.string.ytdlp_cookies_failed,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    fun effectiveQuality(): SocialQuality {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val metered = cm?.isActiveNetworkMetered == true
+        return YtDlpHelper.resolveDataSaverQuality(
+            dataSaverEnabled = dataSaverEnabled,
+            isMeteredConnection = metered,
+            selected = selectedQuality,
+        )
+    }
 
     fun triggerParse(targetUrl: String) {
         val clean = YtDlpHelper.extractFirstUrl(targetUrl) ?: targetUrl.trim()
@@ -120,7 +153,7 @@ private fun SocialLinkScreen(
         parsedMedia = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                YtDlpHelper.parseMedia(context, clean, selectedQuality)
+                YtDlpHelper.parseMedia(context, clean, effectiveQuality())
             }
             isParsing = false
             result.onSuccess { parsedMedia = it }
@@ -188,6 +221,79 @@ private fun SocialLinkScreen(
                         onClick = { selectedQuality = quality },
                         label = { Text(text = label) },
                     )
+                }
+            }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = dataSaverEnabled,
+                    onClick = { dataSaverEnabled = !dataSaverEnabled },
+                    label = { Text(text = stringResource(R.string.social_data_saver)) },
+                )
+                FilterChip(
+                    selected = hasCookies,
+                    onClick = {
+                        if (hasCookies) {
+                            YtDlpHelper.deleteCookies(context)
+                            hasCookies = false
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.ytdlp_cookies_deleted),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            cookiesLauncher.launch(arrayOf("text/*", "*/*"))
+                        }
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(
+                                if (hasCookies) R.string.ytdlp_cookies_delete else R.string.ytdlp_cookies_import,
+                            ),
+                        )
+                    },
+                )
+            }
+
+            if (isPlaylist) {
+                OutlinedButton(
+                    onClick = {
+                        val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                        isDownloading = true
+                        downloadProgress = 0f
+                        errorMessage = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                YtDlpHelper.downloadToMoshaghel(
+                                    context = context,
+                                    url = cleanUrl,
+                                    quality = effectiveQuality(),
+                                    allowPlaylist = true,
+                                    onProgress = { downloadProgress = it },
+                                )
+                            }
+                            isDownloading = false
+                            result.onSuccess { saved ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.storage_saved_to,
+                                        MoshaghelStorageManager.displaySavedPath(
+                                            saved.folder,
+                                            saved.fileName,
+                                        ),
+                                    ),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }.onFailure { err ->
+                                errorMessage = err.message ?: context.getString(R.string.social_download_failed)
+                            }
+                        }
+                    },
+                    enabled = !isDownloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.social_download_playlist))
                 }
             }
 

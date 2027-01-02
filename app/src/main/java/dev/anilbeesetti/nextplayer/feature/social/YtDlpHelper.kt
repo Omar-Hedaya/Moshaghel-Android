@@ -34,7 +34,12 @@ data class ParsedSocialMedia(
  */
 object YtDlpHelper {
     const val SAFE_OUTPUT_TEMPLATE: String = "%(title).50s [%(id)s].%(ext)s"
+    const val SAFE_PLAYLIST_TEMPLATE: String = "%(playlist_index)03d - %(title).45s [%(id)s].%(ext)s"
+    private const val COOKIES_FILE_NAME = "ytdlp_cookies.txt"
     private val URL_REGEX = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
+    private val PLAYLIST_URL_REGEX = Regex(
+        """(?i)([?&]list=|youtube\.com/playlist|youtube\.com/@|youtube\.com/channel/|youtube\.com/c/|facebook\.com/.*/playlists)""",
+    )
 
     @Volatile
     private var initialized = false
@@ -44,18 +49,76 @@ object YtDlpHelper {
         return URL_REGEX.find(sharedText)?.value?.trimEnd('.', ',', ')', ']')
     }
 
+    fun isPlaylistUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return PLAYLIST_URL_REGEX.containsMatchIn(url)
+    }
+
+    /**
+     * When Data Saver is enabled: caps metered (mobile data) connections to 360p/480p or audio-only,
+     * and allows up to 1080p/best on Wi-Fi.
+     */
+    fun resolveDataSaverQuality(
+        dataSaverEnabled: Boolean,
+        isMeteredConnection: Boolean,
+        selected: SocialQuality,
+    ): SocialQuality {
+        if (!dataSaverEnabled) return selected
+        return if (isMeteredConnection) {
+            if (selected.isAudioOnly) SocialQuality.AUDIO_ONLY else SocialQuality.Q360P
+        } else {
+            if (selected.isAudioOnly) SocialQuality.AUDIO_ONLY else SocialQuality.Q1080P
+        }
+    }
+
+    private fun cookiesFile(context: Context): File =
+        File(context.applicationContext.filesDir, COOKIES_FILE_NAME)
+
+    fun hasCookies(context: Context): Boolean = cookiesFile(context).let { it.exists() && it.length() > 0L }
+
+    fun importCookies(
+        context: Context,
+        sourceUri: android.net.Uri,
+    ): Result<Unit> = runCatching {
+        val dst = cookiesFile(context)
+        context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            dst.outputStream().use { output -> input.copyTo(output) }
+        } ?: error("Cannot open cookies file")
+    }
+
+    fun deleteCookies(context: Context): Boolean = runCatching {
+        val file = cookiesFile(context)
+        !file.exists() || file.delete()
+    }.getOrDefault(false)
+
+    private fun YoutubeDLRequest.attachCookiesIfPresent(context: Context): YoutubeDLRequest = apply {
+        val file = cookiesFile(context)
+        if (file.exists() && file.length() > 0L) {
+            addOption("--cookies", file.absolutePath)
+        }
+    }
+
     fun buildOutputTemplate(outputDir: File): String =
         File(outputDir, SAFE_OUTPUT_TEMPLATE).absolutePath
+
+    fun buildPlaylistOutputTemplate(outputDir: File): String =
+        File(outputDir, SAFE_PLAYLIST_TEMPLATE).absolutePath
 
     fun buildSafeDownloadRequest(
         url: String,
         outputDir: File,
         quality: SocialQuality,
+        allowPlaylist: Boolean = false,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         addOption("-f", quality.formatSelector)
-        addOption("-o", buildOutputTemplate(outputDir))
+        addOption(
+            "-o",
+            if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
+        )
         addOption("--restrict-filenames")
-        addOption("--no-playlist")
+        if (!allowPlaylist) {
+            addOption("--no-playlist")
+        }
         addOption("--no-mtime")
         if (quality.isAudioOnly) {
             addOption("--extract-audio")
@@ -84,6 +147,7 @@ object YtDlpHelper {
         val videoReq = YoutubeDLRequest(url).apply {
             addOption("-f", quality.formatSelector)
             addOption("--no-playlist")
+            attachCookiesIfPresent(context)
         }
         val info = YoutubeDL.getInstance().getInfo(videoReq)
         val directUrl = info.url?.takeIf { it.isNotBlank() }
@@ -92,6 +156,7 @@ object YtDlpHelper {
             val audioReq = YoutubeDLRequest(url).apply {
                 addOption("-f", SocialQuality.AUDIO_ONLY.formatSelector)
                 addOption("--no-playlist")
+                attachCookiesIfPresent(context)
             }
             YoutubeDL.getInstance().getInfo(audioReq).url?.takeIf { it.isNotBlank() }
         }.getOrNull()
@@ -109,6 +174,7 @@ object YtDlpHelper {
         context: Context,
         url: String,
         quality: SocialQuality,
+        allowPlaylist: Boolean = false,
         onProgress: (Float) -> Unit,
     ): Result<MoshaghelSaveResult> = runCatching {
         check(ensureInitialized(context)) { "yt-dlp engine failed to initialize" }
@@ -116,16 +182,24 @@ object YtDlpHelper {
             mkdirs()
         }
         try {
-            val req = buildSafeDownloadRequest(url, workDir, quality)
+            val req = buildSafeDownloadRequest(
+                url = url,
+                outputDir = workDir,
+                quality = quality,
+                allowPlaylist = allowPlaylist,
+            ).attachCookiesIfPresent(context)
             YoutubeDL.getInstance().execute(req) { progress, _, _ ->
                 if (progress >= 0f) {
                     onProgress((progress / 100f).coerceIn(0f, 1f))
                 }
             }
-            val downloaded = workDir.listFiles()
+            val downloadedFiles = workDir.listFiles()
                 ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
-                ?.maxByOrNull { it.lastModified() }
-                ?: error("Download completed but output file was not found")
+                ?.sortedBy { it.name }
+                .orEmpty()
+            if (downloadedFiles.isEmpty()) {
+                error("Download completed but output file was not found")
+            }
 
             val targetFolder = if (quality.isAudioOnly) {
                 MoshaghelFolder.AUDIO
@@ -133,15 +207,19 @@ object YtDlpHelper {
                 MoshaghelFolder.RECORDINGS
             }
             val mimeType = if (quality.isAudioOnly) "audio/mp4" else "video/mp4"
-            val safeName = MoshaghelStorageManager.sanitizeFileName(downloaded.name)
-            MoshaghelStorageManager.writeAtomicallyWithResult(
-                context = context,
-                folder = targetFolder,
-                desiredName = safeName,
-                mimeType = mimeType,
-            ) { out ->
-                downloaded.inputStream().use { it.copyTo(out) }
-            }.getOrThrow()
+            var lastSaved: MoshaghelSaveResult? = null
+            for (file in downloadedFiles) {
+                val safeName = MoshaghelStorageManager.sanitizeFileName(file.name)
+                lastSaved = MoshaghelStorageManager.writeAtomicallyWithResult(
+                    context = context,
+                    folder = targetFolder,
+                    desiredName = safeName,
+                    mimeType = mimeType,
+                ) { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                }.getOrThrow()
+            }
+            lastSaved ?: error("No files saved")
         } finally {
             runCatching { workDir.deleteRecursively() }
         }

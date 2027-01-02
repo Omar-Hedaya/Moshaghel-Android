@@ -238,6 +238,67 @@ private fun PlayerPreferencesScreenContent(
                                 .setAutoFrameRateEnabled(afrContext, next)
                         },
                     )
+                    var osd by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.OsdPreferencesStore.load(afrContext),
+                        )
+                    }
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            text = stringResource(id = R.string.osd_customize_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                Triple(R.string.osd_volume, osd.showVolume) { osd.copy(showVolume = !osd.showVolume) },
+                                Triple(R.string.osd_brightness, osd.showBrightness) { osd.copy(showBrightness = !osd.showBrightness) },
+                                Triple(R.string.osd_zoom, osd.showZoom) { osd.copy(showZoom = !osd.showZoom) },
+                                Triple(R.string.osd_seek_time, osd.showSeekTime) { osd.copy(showSeekTime = !osd.showSeekTime) },
+                            ).forEach { (labelRes, selected, updater) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        val next = updater()
+                                        osd = next
+                                        dev.anilbeesetti.nextplayer.core.common.OsdPreferencesStore.save(afrContext, next)
+                                    },
+                                    label = { androidx.compose.material3.Text(text = stringResource(labelRes)) },
+                                )
+                            }
+                        }
+                        androidx.compose.material3.Text(
+                            text = "${stringResource(R.string.osd_opacity)}: \u200E${(osd.alpha * 100).toInt()}%\u200E",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        androidx.compose.material3.Slider(
+                            value = osd.alpha,
+                            onValueChange = {
+                                val next = osd.copy(alpha = it).clamped()
+                                osd = next
+                                dev.anilbeesetti.nextplayer.core.common.OsdPreferencesStore.save(afrContext, next)
+                            },
+                            valueRange = 0.25f..1.0f,
+                        )
+                        androidx.compose.material3.Text(
+                            text = "${stringResource(R.string.osd_size)}: \u200E${(osd.scale * 100).toInt()}%\u200E",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        androidx.compose.material3.Slider(
+                            value = osd.scale,
+                            onValueChange = {
+                                val next = osd.copy(scale = it).clamped()
+                                osd = next
+                                dev.anilbeesetti.nextplayer.core.common.OsdPreferencesStore.save(afrContext, next)
+                            },
+                            valueRange = 0.75f..1.5f,
+                        )
+                    }
                 }
                 if (LocalContext.current.isPipFeatureSupported) {
                     PreferenceSwitch(
