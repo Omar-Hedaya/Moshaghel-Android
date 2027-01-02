@@ -208,7 +208,7 @@ private fun TabToggleRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
         )
-        Switch(
+        dev.anilbeesetti.nextplayer.core.ui.components.NextSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
         )
