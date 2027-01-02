@@ -35,8 +35,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1">
-  <script src="app.js?v=1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">انتقل إلى المحتوى</a>
@@ -91,7 +91,7 @@
               <path d="m7 10 5 5 5-5"/>
               <path d="M5 21h14"/>
             </svg>
-            <span>تحميل أحدث نسخة (APK - arm64-v8a)</span>
+            <span id="download-cta-label">تحميل مشغّل للأندرويد</span>
           </a>
 
           <a
@@ -108,7 +108,7 @@
         </div>
 
         <p class="hero-meta" id="release-meta">
-          مبني بمعمارية <code dir="ltr">arm64-v8a</code> لأفضل أداء وأصغر حجم • بدون تتبع أو إعلانات
+          تطبيق أندرويد مجاني تماماً • بدون تتبع أو إعلانات
         </p>
       </div>
     </section>
@@ -173,6 +173,20 @@
             <p>مجلد خاص بقفل البصمة، استبعاد المجلدات، وضع الجيب (<span dir="ltr">Pocket Mode</span>)، حماية شاشة <span dir="ltr">OLED</span>، وبدون أي إعلانات أو تتبع.</p>
           </article>
         </div>
+
+        <details class="features-accordion reveal" id="full-features-accordion">
+          <summary class="accordion-summary">
+            <span>عرض القائمة الكاملة لمميزات مشغّل</span>
+            <span class="accordion-chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </span>
+          </summary>
+          <div class="accordion-content" id="full-features-list" aria-live="polite">
+            <p class="muted">جاري تحميل القائمة الكاملة…</p>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -181,7 +195,7 @@
         <div class="specs-strip reveal" aria-label="المواصفات والمتطلبات">
           <div class="spec-item">
             <span class="spec-label">النظام</span>
-            <span class="spec-value">Android <code dir="ltr">arm64-v8a</code></span>
+            <span class="spec-value">Android</span>
           </div>
           <div class="spec-item">
             <span class="spec-label">الترخيص</span>
@@ -202,7 +216,7 @@
     <section id="changelog" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>سجل آخر تحديث</h2>
+          <h2>آخر التحديثات</h2>
           <p id="changelog-subtitle">يتم جلب تفاصيل الإصدار مباشرةً من GitHub Releases.</p>
         </div>
 

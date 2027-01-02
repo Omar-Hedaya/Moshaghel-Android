@@ -132,7 +132,7 @@ jobs:
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           mkdir -p release-assets
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-arm64-v8a.apk"
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-Android.apk"
 
       - name: Build fallback debug-signed arm64-v8a release APK
         if: github.event_name == 'push' && steps.keystore.outputs.has_release_key != 'true'
@@ -141,7 +141,7 @@ jobs:
             -PappVersionName="${{ steps.version.outputs.version_name }}" \
             -PappVersionCode="${{ steps.version.outputs.version_code }}"
           mkdir -p release-assets
-          cp app/build/outputs/apk/release-with-debug-signing/app-arm64-v8a-release-with-debug-signing.apk "release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-arm64-v8a.apk"
+          cp app/build/outputs/apk/release-with-debug-signing/app-arm64-v8a-release-with-debug-signing.apk "release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-Android.apk"
 
       - name: Clean up temporary keystore
         if: always()
@@ -151,8 +151,8 @@ jobs:
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: Moshaghel-${{ steps.version.outputs.next_tag }}-arm64-v8a
-          path: release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-arm64-v8a.apk
+          name: Moshaghel-${{ steps.version.outputs.next_tag }}-Android
+          path: release-assets/Moshaghel-${{ steps.version.outputs.next_tag }}-Android.apk
 
       - name: Upload build reports
         if: always()
@@ -214,7 +214,7 @@ jobs:
       - name: Download signed arm64-v8a release APK
         uses: actions/download-artifact@v7
         with:
-          name: Moshaghel-${{ needs.build.outputs.next_tag }}-arm64-v8a
+          name: Moshaghel-${{ needs.build.outputs.next_tag }}-Android
           path: release-assets
 
       - name: Generate SHA256SUMS.txt

@@ -136,7 +136,7 @@ jobs:
             APK_DIR="app/build/outputs/apk/release-with-debug-signing"
             SUFFIX="release-with-debug-signing"
           fi
-          cp "${APK_DIR}/app-arm64-v8a-${SUFFIX}.apk" "release-assets/Moshaghel-${TAG_NAME}-arm64-v8a.apk"
+          cp "${APK_DIR}/app-arm64-v8a-${SUFFIX}.apk" "release-assets/Moshaghel-${TAG_NAME}-Android.apk"
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
@@ -144,7 +144,7 @@ jobs:
       - name: Upload release assets artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Moshaghel-${{ steps.version.outputs.tag_name }}-arm64-v8a
+          name: Moshaghel-${{ steps.version.outputs.tag_name }}-Android
           path: release-assets/*
 
       - name: Publish GitHub Release

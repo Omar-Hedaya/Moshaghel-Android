@@ -2,14 +2,17 @@
   const REPO = "Omar-Hedaya/Moshaghel-Android";
   const RELEASES_URL = `https://github.com/${REPO}/releases`;
   const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const FEATURES_URL = "features.json?v=2";
 
   const versionTextEl = document.getElementById("version-text");
   const downloadCtaEl = document.getElementById("download-cta");
+  const downloadCtaLabelEl = document.getElementById("download-cta-label");
   const releaseMetaEl = document.getElementById("release-meta");
   const changelogTagEl = document.getElementById("changelog-tag");
   const changelogLinkEl = document.getElementById("changelog-link");
   const changelogBodyEl = document.getElementById("changelog-body");
   const changelogSubtitleEl = document.getElementById("changelog-subtitle");
+  const fullFeaturesListEl = document.getElementById("full-features-list");
 
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "";
@@ -43,8 +46,15 @@
     );
     if (apks.length === 0) return null;
     return (
-      apks.find((a) => a.name.toLowerCase().includes("arm64-v8a")) || apks[0]
+      apks.find((a) => a.name.toLowerCase().includes("android")) ||
+      apks.find((a) => a.name.toLowerCase().includes("arm64-v8a")) ||
+      apks[0]
     );
+  }
+
+  function cleanAssetLabel(name, tag) {
+    if (!name) return tag ? `Moshaghel-${tag}-Android.apk` : "Moshaghel-Android.apk";
+    return name.replace(/-arm64-v8a(?=\.apk$)/i, "-Android");
   }
 
   function renderSafeChangelog(container, rawBody) {
@@ -102,12 +112,47 @@
     flushList();
   }
 
+  function renderFeatures(container, data) {
+    container.replaceChildren();
+    const categories = Array.isArray(data?.categories) ? data.categories : [];
+    if (categories.length === 0) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "تعذّر تحميل قائمة المميزات مؤقتاً.";
+      container.appendChild(p);
+      return;
+    }
+
+    for (const category of categories) {
+      const group = document.createElement("section");
+      group.className = "feature-group";
+
+      const title = document.createElement("h3");
+      title.textContent = typeof category.title === "string" ? category.title : "";
+      group.appendChild(title);
+
+      const ul = document.createElement("ul");
+      const items = Array.isArray(category.items) ? category.items : [];
+      for (const itemText of items) {
+        if (typeof itemText !== "string") continue;
+        const li = document.createElement("li");
+        li.textContent = itemText;
+        ul.appendChild(li);
+      }
+      group.appendChild(ul);
+      container.appendChild(group);
+    }
+  }
+
   function applyFallback(reason) {
     if (versionTextEl) {
       versionTextEl.textContent = "الإصدارات متاحة على GitHub";
     }
     if (downloadCtaEl) {
       downloadCtaEl.href = RELEASES_URL;
+    }
+    if (downloadCtaLabelEl) {
+      downloadCtaLabelEl.textContent = "تحميل مشغّل للأندرويد";
     }
     if (changelogLinkEl) {
       changelogLinkEl.href = RELEASES_URL;
@@ -140,9 +185,15 @@
       const dateLabel = formatArabicDate(data.published_at);
       const apk = pickApkAsset(data.assets);
       const sizeLabel = apk ? formatBytes(apk.size) : "";
+      const displayFile = apk ? cleanAssetLabel(apk.name, tag) : "";
 
       if (downloadCtaEl) {
         downloadCtaEl.href = apk ? apk.browser_download_url : (data.html_url || RELEASES_URL);
+      }
+      if (downloadCtaLabelEl) {
+        downloadCtaLabelEl.textContent = tag !== "Latest"
+          ? `تحميل مشغّل للأندرويد (${tag})`
+          : "تحميل مشغّل للأندرويد";
       }
 
       const badgeParts = [tag];
@@ -152,8 +203,12 @@
         versionTextEl.textContent = badgeParts.join(" • ");
       }
 
-      if (releaseMetaEl && apk) {
-        releaseMetaEl.textContent = `ملف التحميل: ${apk.name}${sizeLabel ? ` (${sizeLabel})` : ""} • مجاني وبدون إعلانات`;
+      if (releaseMetaEl && displayFile) {
+        const metaParts = [displayFile];
+        if (sizeLabel) metaParts.push(sizeLabel);
+        metaParts.push("Android");
+        releaseMetaEl.textContent = metaParts.join(" • ");
+        releaseMetaEl.dir = "ltr";
       }
 
       if (changelogTagEl) {
@@ -173,5 +228,22 @@
     }
   }
 
+  async function loadFeatures() {
+    if (!fullFeaturesListEl) return;
+    try {
+      const res = await fetch(FEATURES_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("features fetch failed");
+      const data = await res.json();
+      renderFeatures(fullFeaturesListEl, data);
+    } catch {
+      fullFeaturesListEl.replaceChildren();
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "تعذّر تحميل القائمة الكاملة مؤقتاً. يمكنك الاطلاع على التفاصيل في صفحة GitHub.";
+      fullFeaturesListEl.appendChild(p);
+    }
+  }
+
   loadLatestRelease();
+  loadFeatures();
 })();
