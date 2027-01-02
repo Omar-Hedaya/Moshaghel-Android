@@ -1038,4 +1038,7 @@
     <string name="auto_frame_rate_desc">Match display refresh rate to video frame rate on supported screens (e.g. 120Hz)</string>
     <string name="library_poster_view_title">Poster / card view</string>
     <string name="library_poster_view_desc">Show richer cards with resolution, codec, and duration badges in the library</string>
+    <string name="frame_step_prev">-1 Frame</string>
+    <string name="frame_step_next">+1 Frame</string>
+    <string name="continue_watching_title">Continue watching</string>
 </resources>

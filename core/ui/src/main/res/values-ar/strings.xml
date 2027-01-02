@@ -1059,4 +1059,7 @@
     <string name="auto_frame_rate_desc">ضبط تردد الشاشة تلقائيًا مع معدل إطارات الفيديو على الشاشات الداعمة (مثل 120Hz)</string>
     <string name="library_poster_view_title">عرض البطاقات / البوسترات</string>
     <string name="library_poster_view_desc">عرض بطاقات أوضح مع شارات الدقة والترميز والمدة داخل المكتبة</string>
+    <string name="frame_step_prev">إطار للخلف</string>
+    <string name="frame_step_next">إطار للأمام</string>
+    <string name="continue_watching_title">أكمل المشاهدة</string>
 </resources>

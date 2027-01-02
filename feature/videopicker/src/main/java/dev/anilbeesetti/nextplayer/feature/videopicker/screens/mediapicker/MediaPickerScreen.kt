@@ -549,6 +549,17 @@ internal fun MediaPickerScreenContent(
                                 if (isAllEmpty) {
                                     NoVideosFound(contentPadding = updatedScaffoldPadding)
                                 } else {
+                                    if (state.folderName == null) {
+                                        dev.anilbeesetti.nextplayer.feature.videopicker.moshaghel
+                                            .ContinueWatchingStrip(
+                                                videos = mediaHolder.videos,
+                                                onResumeVideo = { uri ->
+                                                    onAction(
+                                                        MediaPickerAction.OnPlayVideo(uri = uri),
+                                                    )
+                                                },
+                                            )
+                                    }
                                     MediaView(
                                         recentlyPlayedVideo = state.recentlyPlayedVideo,
                                         recentlyPlayedFolder = state.recentlyPlayedFolder,

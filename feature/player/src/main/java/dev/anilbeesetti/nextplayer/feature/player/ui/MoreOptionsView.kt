@@ -513,6 +513,32 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.frame_step_prev) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.frame_step_prev),
+                        painter = rememberVectorPainter(NextIcons.ArrowBack),
+                        onClick = {
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel.FrameStepHelper
+                                .stepPlayerFrame(
+                                    player = player,
+                                    forward = false,
+                                )
+                        },
+                    )
+                }
+                item(key = R.string.frame_step_next) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.frame_step_next),
+                        painter = rememberVectorPainter(NextIcons.ArrowForward),
+                        onClick = {
+                            dev.anilbeesetti.nextplayer.feature.player.moshaghel.FrameStepHelper
+                                .stepPlayerFrame(
+                                    player = player,
+                                    forward = true,
+                                )
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),
