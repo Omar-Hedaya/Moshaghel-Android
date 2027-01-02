@@ -67,6 +67,11 @@ object YtDlpHelper {
         "bestvideo*+bestaudio/best",
         "best",
     )
+    private val YOUTUBE_CLIENT_ARGS: List<String?> = listOf(
+        null, // Default yt-dlp extraction (no forced player_client)
+        "youtube:player_client=tv,android_vr,mweb",
+        "youtube:player_client=ios",
+    )
     private val SPEED_REGEX = Regex("""at\s+([0-9.]+(?:[KMG]i?B)/s)""", RegexOption.IGNORE_CASE)
     private val ETA_REGEX = Regex("""ETA\s+([0-9:]+)""", RegexOption.IGNORE_CASE)
     private val SIZE_REGEX = Regex("""of\s+~?([0-9.]+(?:[KMG]i?B))""", RegexOption.IGNORE_CASE)
@@ -108,12 +113,17 @@ object YtDlpHelper {
     internal fun isFormatUnavailableError(message: String?): Boolean {
         val text = message?.lowercase().orEmpty()
         return text.contains("requested format is not available") ||
-            text.contains("no video formats found")
+            text.contains("no video formats found") ||
+            text.contains("sign in to confirm") ||
+            text.contains("po token")
     }
 
-    private fun YoutubeDLRequest.attachYouTubeDefaultsIfNeeded(url: String): YoutubeDLRequest = apply {
-        if (isYouTubeUrl(url)) {
-            addOption("--extractor-args", "youtube:player_client=android,web")
+    private fun clientArgsCandidates(url: String): List<String?> =
+        if (isYouTubeUrl(url)) YOUTUBE_CLIENT_ARGS else listOf(null)
+
+    private fun YoutubeDLRequest.attachExtractorArgsIfPresent(extractorArgs: String?): YoutubeDLRequest = apply {
+        if (!extractorArgs.isNullOrBlank()) {
+            addOption("--extractor-args", extractorArgs)
         }
     }
 
@@ -174,8 +184,12 @@ object YtDlpHelper {
         allowPlaylist: Boolean = false,
         audioFormat: AudioDownloadFormat = AudioDownloadFormat.M4A,
         formatOverride: String? = null,
+        useFormatFlag: Boolean = true,
+        extractorArgs: String? = null,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
-        addOption("-f", formatOverride ?: quality.formatSelector)
+        if (useFormatFlag) {
+            addOption("-f", formatOverride ?: quality.formatSelector)
+        }
         addOption(
             "-o",
             if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
@@ -184,7 +198,7 @@ object YtDlpHelper {
         addOption("--continue")
         addOption("--no-update")
         addOption("--no-warnings")
-        attachYouTubeDefaultsIfNeeded(url)
+        attachExtractorArgsIfPresent(extractorArgs)
         if (!allowPlaylist) {
             addOption("--no-playlist")
         }
@@ -274,27 +288,68 @@ object YtDlpHelper {
     private fun fetchInfoWithFallback(
         context: Context,
         url: String,
-        primaryFormat: String,
+        primaryFormat: String?,
     ) = run {
-        val candidates = (listOf(primaryFormat) + FALLBACK_FORMAT_SELECTORS).distinct()
+        val clients = clientArgsCandidates(url)
+        val formatCandidates: List<String?> = buildList {
+            if (!primaryFormat.isNullOrBlank()) add(primaryFormat)
+            addAll(FALLBACK_FORMAT_SELECTORS)
+            add(null) // Fallback: no -f flag so metadata/formats dump succeeds
+        }.distinct()
         var lastErr: Throwable? = null
-        for ((index, formatSelector) in candidates.withIndex()) {
-            val req = YoutubeDLRequest(url).apply {
-                addOption("-f", formatSelector)
-                addOption("--no-playlist")
-                addOption("--no-update")
-                addOption("--no-warnings")
-                attachYouTubeDefaultsIfNeeded(url)
-                attachCookiesIfPresent(context)
-            }
-            val attempt = runCatching { YoutubeDL.getInstance().getInfo(req) }
-            if (attempt.isSuccess) return@run attempt.getOrThrow()
-            lastErr = attempt.exceptionOrNull()
-            if (index < candidates.lastIndex && !isFormatUnavailableError(lastErr?.message)) {
-                throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+        for ((clientIdx, extractorArgs) in clients.withIndex()) {
+            for ((fmtIdx, formatSelector) in formatCandidates.withIndex()) {
+                val req = YoutubeDLRequest(url).apply {
+                    if (!formatSelector.isNullOrBlank()) {
+                        addOption("-f", formatSelector)
+                    }
+                    addOption("--no-playlist")
+                    addOption("--no-update")
+                    addOption("--no-warnings")
+                    attachExtractorArgsIfPresent(extractorArgs)
+                    attachCookiesIfPresent(context)
+                }
+                val attempt = runCatching { YoutubeDL.getInstance().getInfo(req) }
+                if (attempt.isSuccess) return@run attempt.getOrThrow()
+                lastErr = attempt.exceptionOrNull()
+                val hasMoreFormats = fmtIdx < formatCandidates.lastIndex
+                val hasMoreClients = clientIdx < clients.lastIndex
+                if (!isFormatUnavailableError(lastErr?.message)) {
+                    if (hasMoreClients) break else throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+                }
+                if (!hasMoreFormats && !hasMoreClients) {
+                    throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+                }
             }
         }
         throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+    }
+
+    private fun pickPlayableUrl(
+        directUrl: String?,
+        formats: List<com.yausername.youtubedl_android.mapper.VideoFormat>?,
+        audioOnly: Boolean,
+    ): String? {
+        if (!directUrl.isNullOrBlank()) return directUrl
+        val candidates = formats.orEmpty().filter { !it.url.isNullOrBlank() }
+        if (candidates.isEmpty()) return null
+        if (audioOnly) {
+            return candidates
+                .firstOrNull { (it.vcodec == null || it.vcodec == "none") && it.acodec != null && it.acodec != "none" }
+                ?.url
+                ?: candidates.firstOrNull { it.acodec != null && it.acodec != "none" }?.url
+        }
+        // Prefer muxed (video + audio) streams, then highest video stream with a URL
+        val muxed = candidates
+            .filter {
+                it.vcodec != null && it.vcodec != "none" &&
+                    it.acodec != null && it.acodec != "none"
+            }
+            .sortedByDescending { it.height }
+        return muxed.firstOrNull()?.url
+            ?: candidates.filter { it.vcodec != null && it.vcodec != "none" }
+                .maxByOrNull { it.height }?.url
+            ?: candidates.first().url
     }
 
     fun parseMedia(
@@ -306,16 +361,25 @@ object YtDlpHelper {
         val info = fetchInfoWithFallback(
             context = context,
             url = url,
-            primaryFormat = quality.formatSelector,
+            primaryFormat = if (quality.isAudioOnly) quality.formatSelector else null,
         )
-        val directUrl = info.url?.takeIf { it.isNotBlank() }
-            ?: error("Could not extract playable URL")
-        val audioUrl = runCatching {
+        val directUrl = pickPlayableUrl(
+            directUrl = info.url,
+            formats = info.formats,
+            audioOnly = quality.isAudioOnly,
+        ) ?: error("Could not extract playable URL")
+        val audioUrl = pickPlayableUrl(
+            directUrl = null,
+            formats = info.formats,
+            audioOnly = true,
+        ) ?: runCatching {
             fetchInfoWithFallback(
                 context = context,
                 url = url,
                 primaryFormat = SocialQuality.AUDIO_ONLY.formatSelector,
-            ).url?.takeIf { it.isNotBlank() }
+            ).let { audioInfo ->
+                pickPlayableUrl(audioInfo.url, audioInfo.formats, audioOnly = true)
+            }
         }.getOrNull()
 
         ParsedSocialMedia(
@@ -343,34 +407,43 @@ object YtDlpHelper {
         val workDir = File(context.cacheDir, "ytdlp_resume_$urlHash").apply {
             mkdirs()
         }
-        val candidates = (listOf(quality.formatSelector) + FALLBACK_FORMAT_SELECTORS).distinct()
+        val clients = clientArgsCandidates(url)
+        val formatCandidates = (listOf(quality.formatSelector) + FALLBACK_FORMAT_SELECTORS).distinct()
         var lastErr: Throwable? = null
         var succeeded = false
-        for ((index, formatSelector) in candidates.withIndex()) {
-            val req = buildSafeDownloadRequest(
-                url = url,
-                outputDir = workDir,
-                quality = quality,
-                allowPlaylist = allowPlaylist,
-                audioFormat = audioFormat,
-                formatOverride = formatSelector,
-            ).attachCookiesIfPresent(context)
-            val attempt = runCatching {
-                YoutubeDL.getInstance().execute(req) { progress, _, line ->
-                    val info = parseProgressLine(line, progress)
-                    if (progress >= 0f) {
-                        onProgress(info.fraction)
+        outer@ for ((clientIdx, extractorArgs) in clients.withIndex()) {
+            for ((fmtIdx, formatSelector) in formatCandidates.withIndex()) {
+                val req = buildSafeDownloadRequest(
+                    url = url,
+                    outputDir = workDir,
+                    quality = quality,
+                    allowPlaylist = allowPlaylist,
+                    audioFormat = audioFormat,
+                    formatOverride = formatSelector,
+                    extractorArgs = extractorArgs,
+                ).attachCookiesIfPresent(context)
+                val attempt = runCatching {
+                    YoutubeDL.getInstance().execute(req) { progress, _, line ->
+                        val info = parseProgressLine(line, progress)
+                        if (progress >= 0f) {
+                            onProgress(info.fraction)
+                        }
+                        onProgressInfo(info)
                     }
-                    onProgressInfo(info)
                 }
-            }
-            if (attempt.isSuccess) {
-                succeeded = true
-                break
-            }
-            lastErr = attempt.exceptionOrNull()
-            if (index < candidates.lastIndex && !isFormatUnavailableError(lastErr?.message)) {
-                throw lastErr ?: IllegalStateException("yt-dlp download failed")
+                if (attempt.isSuccess) {
+                    succeeded = true
+                    break@outer
+                }
+                lastErr = attempt.exceptionOrNull()
+                val hasMoreFormats = fmtIdx < formatCandidates.lastIndex
+                val hasMoreClients = clientIdx < clients.lastIndex
+                if (!isFormatUnavailableError(lastErr?.message)) {
+                    if (hasMoreClients) break else throw lastErr ?: IllegalStateException("yt-dlp download failed")
+                }
+                if (!hasMoreFormats && !hasMoreClients) {
+                    throw lastErr ?: IllegalStateException("yt-dlp download failed")
+                }
             }
         }
         if (!succeeded) {
@@ -418,6 +491,15 @@ object YtDlpHelper {
         status?.name ?: "DONE"
     }
 
+    internal fun stripMarkdownFormatting(text: String): String = text
+        .replace("**", "")
+        .replace("__", "")
+        .replace("*", "")
+        .replace("`", "")
+        .replace(Regex("(?m)^#{1,6}\\s+"), "")
+        .replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+
     suspend fun diagnoseErrorWithAi(
         context: Context,
         errorText: String,
@@ -434,6 +516,7 @@ object YtDlpHelper {
             val prompt = buildString {
                 appendLine("أنت مساعد تقني لتطبيق مشغّل فيديو أندرويد يستخدم yt-dlp.")
                 appendLine("اشرح سبب الخطأ التالي في سطرين أو 3 سطور عربية بسيطة ومختصرة مع خطوات عملية (مثل تحديث yt-dlp أو خفض الجودة أو استيراد cookies.txt).")
+                appendLine("اكتب نصاً عربياً عادياً بدون أي رموز Markdown مثل * أو ** أو #.")
                 appendLine("الوضع المختار: $mode")
                 appendLine("الخطأ:")
                 appendLine(errorText.take(1200))
@@ -442,11 +525,12 @@ object YtDlpHelper {
                 apiKey = apiKey,
                 modelId = modelId,
                 prompt = prompt,
-            ).trim()
-            if (response.isBlank()) {
+            )
+            val cleaned = stripMarkdownFormatting(response)
+            if (cleaned.isBlank()) {
                 error("لم يُرجع النموذج تشخيصاً، حاول مرة أخرى")
             }
-            response
+            cleaned
         }
     }
 }
