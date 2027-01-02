@@ -98,6 +98,7 @@ fun OfflineAutoSubtitleDialog(
     var stageProgress by remember { mutableFloatStateOf(0f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var diagnosticReport by remember { mutableStateOf<String?>(null) }
+    var aiSummary by remember { mutableStateOf<String?>(null) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     val showFirstUseNotice = remember { !TinyAsrModelManager.hasShownNotice(context) }
@@ -569,6 +570,73 @@ fun OfflineAutoSubtitleDialog(
                                 onClick = { launchAiTask(GeminiSrtTask.TRANSLATE_TO_ARABIC) },
                             ) {
                                 Text(text = stringResource(R.string.gemini_srt_translate_button))
+                            }
+                            FilledTonalButton(
+                                enabled = !isWorking && !isDownloading,
+                                onClick = {
+                                    val source = activeSrtFile ?: cachedAiFile ?: return@FilledTonalButton
+                                    errorMessage = null
+                                    aiSummary = null
+                                    isWorking = true
+                                    stageText = aiProcessingLabel
+                                    stageProgress = 0.5f
+                                    activeJob = scope.launch {
+                                        try {
+                                            GeminiSrtPostProcessor.summarizeSrtFile(
+                                                context = context,
+                                                sourceSrtFile = source,
+                                            ).onSuccess { summary ->
+                                                aiSummary = summary
+                                            }.onFailure { err ->
+                                                errorMessage = err.message ?: modelFailedText
+                                            }
+                                        } finally {
+                                            isWorking = false
+                                            stageText = null
+                                            activeJob = null
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.gemini_srt_summary_button))
+                            }
+                        }
+                        aiSummary?.let { summaryText ->
+                            Surface(
+                                color = Color(0xFF121212),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.gemini_srt_summary_title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    SelectionContainer {
+                                        Text(
+                                            text = summaryText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboardManager.setText(AnnotatedString(summaryText))
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.gemini_srt_summary_copied),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        },
+                                    ) {
+                                        Text(text = stringResource(R.string.gemini_srt_summary_copy))
+                                    }
+                                }
                             }
                         }
                     }

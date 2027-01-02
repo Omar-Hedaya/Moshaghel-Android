@@ -216,4 +216,48 @@ object GeminiSrtPostProcessor {
             File(subsDir, saved.fileName)
         }
     }
+
+    suspend fun summarizeSrtFile(
+        context: Context,
+        sourceSrtFile: File,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiKey = PlaybackAdvancedSettingsStore.getGeminiApiKey(context)
+            if (apiKey.isBlank()) {
+                error("يرجى إضافة مفتاح Gemini API من إعدادات الترجمة أولاً")
+            }
+            val modelId = PlaybackAdvancedSettingsStore.getGeminiModel(context)
+            val raw = sourceSrtFile.readText(Charsets.UTF_8)
+            val cues = ArabicSubtitleFallback.parseSrtBlocks(raw)
+            val cleanTranscript = cues.joinToString(" ") {
+                it.text.replace('\n', ' ').trim()
+            }.trim()
+            if (cleanTranscript.isEmpty()) {
+                error("ملف الترجمة فارغ أو غير صالح للتلخيص")
+            }
+            val prompt = buildString {
+                appendLine("لخّص النص التالي من محاضرة أو فيديو في نقاط عربية واضحة ومختصرة (5 إلى 8 نقاط رئيسية).")
+                appendLine("اكتب نصاً عربياً عادياً بدون أي رموز Markdown مثل * أو ** أو # (استخدم شرطة بسيطة - لبداية كل نقطة).")
+                appendLine()
+                appendLine(cleanTranscript.take(18_000))
+            }
+            val response = GeminiModelsClient.generateTextSync(
+                apiKey = apiKey,
+                modelId = modelId,
+                prompt = prompt,
+            )
+            val cleaned = response
+                .replace("**", "")
+                .replace("__", "")
+                .replace("*", "")
+                .replace("`", "")
+                .replace(Regex("(?m)^#{1,6}\\s+"), "")
+                .replace(Regex("\n{3,}"), "\n\n")
+                .trim()
+            if (cleaned.isBlank()) {
+                error("لم يُرجع النموذج ملخصاً، حاول مرة أخرى")
+            }
+            cleaned
+        }
+    }
 }

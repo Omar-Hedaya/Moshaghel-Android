@@ -524,6 +524,26 @@ private fun SocialLinkScreen(
                                     Text(text = stringResource(R.string.social_ai_diagnose))
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    val targetUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                                    if (targetUrl.isNotBlank()) {
+                                        runCatching {
+                                            val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(viewIntent)
+                                        }.onFailure {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.social_open_external_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.social_open_external))
+                            }
                         }
                         aiDiagnosis?.let { diag ->
                             Surface(

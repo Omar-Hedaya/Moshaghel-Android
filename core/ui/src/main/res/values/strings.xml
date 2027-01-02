@@ -1212,4 +1212,10 @@
     <string name="social_playlist_download_selected">Download selected (%1$d)</string>
     <string name="social_playlist_download_all">Download all</string>
     <string name="social_playlist_loading">Loading playlist items…</string>
+    <string name="gemini_srt_summary_button">AI Summary</string>
+    <string name="gemini_srt_summary_title">AI Lecture Summary</string>
+    <string name="gemini_srt_summary_copy">Copy Summary</string>
+    <string name="gemini_srt_summary_copied">Summary copied</string>
+    <string name="social_open_external">Open in Browser / 1DM</string>
+    <string name="social_open_external_failed">No browser or downloader app found</string>
 </resources>

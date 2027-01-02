@@ -1233,4 +1233,10 @@
     <string name="social_playlist_download_selected">تحميل المحدد (%1$d)</string>
     <string name="social_playlist_download_all">تحميل الكل</string>
     <string name="social_playlist_loading">جارٍ جلب عناصر القائمة…</string>
+    <string name="gemini_srt_summary_button">ملخّص بالـ AI</string>
+    <string name="gemini_srt_summary_title">ملخّص الذكاء الاصطناعي</string>
+    <string name="gemini_srt_summary_copy">نسخ الملخص</string>
+    <string name="gemini_srt_summary_copied">تم نسخ الملخص</string>
+    <string name="social_open_external">فتح في متصفح / 1DM</string>
+    <string name="social_open_external_failed">لم يتم العثور على متصفح أو تطبيق تحميل</string>
 </resources>
