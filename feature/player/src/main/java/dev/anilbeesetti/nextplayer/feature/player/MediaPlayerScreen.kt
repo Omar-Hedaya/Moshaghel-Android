@@ -697,6 +697,35 @@ internal fun MediaPlayerContent(
                         .padding(horizontal = 24.dp, vertical = 96.dp),
                 )
             }
+            run {
+                val mixer = remember {
+                    dev.anilbeesetti.nextplayer.feature.player.moshaghel.FocusAudioMixer()
+                }
+                var focusType by remember {
+                    mutableStateOf(
+                        dev.anilbeesetti.nextplayer.feature.player.moshaghel.FocusSoundType.OFF,
+                    )
+                }
+                var focusVol by remember { mutableStateOf(0.25f) }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    onDispose { mixer.stop() }
+                }
+                if (playerTools.showFocusMixerDialog) {
+                    dev.anilbeesetti.nextplayer.feature.player.moshaghel.FocusAudioMixerDialog(
+                        selected = focusType,
+                        volume = focusVol,
+                        onSelectType = { type ->
+                            focusType = type
+                            mixer.start(type, focusVol)
+                        },
+                        onVolumeChange = { vol ->
+                            focusVol = vol
+                            mixer.setVolume(vol)
+                        },
+                        onDismiss = { playerTools.showFocusMixerDialog = false },
+                    )
+                }
+            }
         }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==

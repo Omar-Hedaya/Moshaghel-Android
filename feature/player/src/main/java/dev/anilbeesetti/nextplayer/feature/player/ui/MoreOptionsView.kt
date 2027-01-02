@@ -717,6 +717,13 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.focus_mixer_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.focus_mixer_title),
+                        painter = rememberVectorPainter(NextIcons.Headset),
+                        onClick = { playerTools.showFocusMixerDialog = true },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),

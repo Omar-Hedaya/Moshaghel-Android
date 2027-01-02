@@ -1135,4 +1135,14 @@
     <string name="app_icon_classic">Classic</string>
     <string name="app_icon_oled">Pure OLED Black</string>
     <string name="app_icon_neon">Neon</string>
+    <string name="watch_stats_title">My Stats</string>
+    <string name="watch_stats_desc">Offline weekly/monthly watch time, top folders, and preferred speed</string>
+    <string name="watch_stats_week">Last 7 days</string>
+    <string name="watch_stats_month">Last 30 days</string>
+    <string name="watch_stats_top_speed">Most-used speed</string>
+    <string name="watch_stats_top_folders">Top folders</string>
+    <string name="focus_mixer_title">Focus Background Sound</string>
+    <string name="focus_mixer_white">White noise</string>
+    <string name="focus_mixer_brown">Brown noise</string>
+    <string name="focus_mixer_rain">Gentle rain</string>
 </resources>

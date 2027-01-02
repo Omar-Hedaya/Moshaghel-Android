@@ -1156,4 +1156,14 @@
     <string name="app_icon_classic">كلاسيكي</string>
     <string name="app_icon_oled">أسود OLED</string>
     <string name="app_icon_neon">نيون</string>
+    <string name="watch_stats_title">إحصائياتي</string>
+    <string name="watch_stats_desc">وقت المشاهدة الأسبوعي والشهري والمجلدات الأكثر مشاهدة والسرعة المفضلة</string>
+    <string name="watch_stats_week">آخر 7 أيام</string>
+    <string name="watch_stats_month">آخر 30 يومًا</string>
+    <string name="watch_stats_top_speed">أكثر سرعة استخدامًا</string>
+    <string name="watch_stats_top_folders">أكثر المجلدات مشاهدة</string>
+    <string name="focus_mixer_title">صوت خلفية للتركيز</string>
+    <string name="focus_mixer_white">ضوضاء بيضاء</string>
+    <string name="focus_mixer_brown">ضوضاء بنية</string>
+    <string name="focus_mixer_rain">مطر هادئ</string>
 </resources>

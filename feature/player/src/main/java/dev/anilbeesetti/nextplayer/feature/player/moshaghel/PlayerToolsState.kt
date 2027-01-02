@@ -146,6 +146,7 @@ class PlayerToolsController(
         dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
             .isAudioVisualizerEnabled(appContext),
     )
+    var showFocusMixerDialog by mutableStateOf(false)
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),

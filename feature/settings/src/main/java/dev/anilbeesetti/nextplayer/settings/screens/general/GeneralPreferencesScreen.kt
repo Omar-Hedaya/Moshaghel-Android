@@ -311,6 +311,58 @@ private fun GeneralPreferencesScreenContent(
                     enabled = !state.isBusy,
                     onClick = { cloudSyncLauncher.launch(null) },
                 )
+                run {
+                    var showStats by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(false)
+                    }
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.watch_stats_title),
+                        description = stringResource(R.string.watch_stats_desc),
+                        icon = NextIcons.History,
+                        enabled = !state.isBusy,
+                        onClick = { showStats = true },
+                    )
+                    if (showStats) {
+                        val summary = androidx.compose.runtime.remember {
+                            dev.anilbeesetti.nextplayer.core.common.WatchTimeStatsStore
+                                .loadSummary(backupContext)
+                        }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showStats = false },
+                            title = { androidx.compose.material3.Text(text = stringResource(R.string.watch_stats_title)) },
+                            text = {
+                                androidx.compose.foundation.layout.Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = "${stringResource(R.string.watch_stats_week)}: \u200E${dev.anilbeesetti.nextplayer.core.common.WatchTimeStatsStore.formatDuration(summary.weeklySeconds)}\u200E",
+                                    )
+                                    androidx.compose.material3.Text(
+                                        text = "${stringResource(R.string.watch_stats_month)}: \u200E${dev.anilbeesetti.nextplayer.core.common.WatchTimeStatsStore.formatDuration(summary.monthlySeconds)}\u200E",
+                                    )
+                                    androidx.compose.material3.Text(
+                                        text = "${stringResource(R.string.watch_stats_top_speed)}: \u200E${summary.mostUsedSpeed}\u200E",
+                                    )
+                                    if (summary.topFolders.isNotEmpty()) {
+                                        androidx.compose.material3.Text(
+                                            text = stringResource(R.string.watch_stats_top_folders),
+                                        )
+                                        summary.topFolders.forEach { (name, sec) ->
+                                            androidx.compose.material3.Text(
+                                                text = "• $name — \u200E${dev.anilbeesetti.nextplayer.core.common.WatchTimeStatsStore.formatDuration(sec)}\u200E",
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { showStats = false }) {
+                                    androidx.compose.material3.Text(text = stringResource(R.string.close))
+                                }
+                            },
+                        )
+                    }
+                }
                 ClickablePreferenceItem(
                     title = stringResource(R.string.data_backup_import),
                     description = stringResource(R.string.data_backup_import_desc),
