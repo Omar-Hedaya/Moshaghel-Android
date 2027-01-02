@@ -1106,7 +1106,7 @@
     <string name="merge_videos_failed">Could not merge these videos (formats must match)</string>
     <string name="watch_party_title">Watch Party (LAN)</string>
     <string name="watch_party_host_start">Host Room</string>
-    <string name="watch_party_host_active">Share this URL & room code on the same Wi-Fi:</string>
+    <string name="watch_party_host_active">Share this URL &amp; room code on the same Wi-Fi:</string>
     <string name="watch_party_host_url_hint">Host URL (e.g. http://192.168.1.5:8091)</string>
     <string name="watch_party_code">Room code</string>
     <string name="watch_party_join">Join Room</string>
