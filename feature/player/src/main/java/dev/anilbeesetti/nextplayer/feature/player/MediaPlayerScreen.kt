@@ -686,6 +686,17 @@ internal fun MediaPlayerContent(
                     onUnlock = { playerTools.isPocketModeActive = false },
                 )
             }
+            if (playerTools.showAudioVisualizer && !playerTools.isPocketModeActive) {
+                val sessionId = runCatching {
+                    (player as? androidx.media3.exoplayer.ExoPlayer)?.audioSessionId ?: 0
+                }.getOrDefault(0)
+                dev.anilbeesetti.nextplayer.feature.player.moshaghel.AudioVisualizerOverlay(
+                    audioSessionId = sessionId,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 24.dp, vertical = 96.dp),
+                )
+            }
         }
         if (!playerTools.resourceHintDismissed && !playerTools.isAudioOnlyDimActive) {
             val isSw = state.decoderServiceState.videoMode ==

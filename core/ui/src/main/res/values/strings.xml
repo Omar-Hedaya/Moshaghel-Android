@@ -1129,4 +1129,10 @@
     <string name="media_tags_album_field">Album</string>
     <string name="pocket_mode_title">Pocket Mode (OLED Off)</string>
     <string name="pocket_mode_unlock_hint">Long-press anywhere to unlock</string>
+    <string name="audio_visualizer_title">Audio Visualizer</string>
+    <string name="ambient_glow_title">Ambient Glow</string>
+    <string name="app_icon_picker_title">App icon</string>
+    <string name="app_icon_classic">Classic</string>
+    <string name="app_icon_oled">Pure OLED Black</string>
+    <string name="app_icon_neon">Neon</string>
 </resources>

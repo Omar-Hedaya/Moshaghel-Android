@@ -142,6 +142,10 @@ class PlayerToolsController(
     var showSkipIntroDialog by mutableStateOf(false)
     var isPocketModeActive by mutableStateOf(false)
     var showMediaTagsDialog by mutableStateOf(false)
+    var showAudioVisualizer by mutableStateOf(
+        dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
+            .isAudioVisualizerEnabled(appContext),
+    )
     var lastScreenshotUri by mutableStateOf<Uri?>(null)
     var normalizeArabicSubtitles by mutableStateOf(
         SubtitleArabicNormalizer.isEnabled(appContext),

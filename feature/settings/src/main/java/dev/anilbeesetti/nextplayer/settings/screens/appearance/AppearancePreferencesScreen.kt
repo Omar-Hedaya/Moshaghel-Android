@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -141,6 +142,44 @@ private fun AppearancePreferencesScreenContent(
             Column(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
+                run {
+                    val iconContext = androidx.compose.ui.platform.LocalContext.current
+                    var iconStyle by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
+                                .loadAppIconStyle(iconContext),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            text = stringResource(id = R.string.app_icon_picker_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                dev.anilbeesetti.nextplayer.core.common.AppIconStyle.CLASSIC to R.string.app_icon_classic,
+                                dev.anilbeesetti.nextplayer.core.common.AppIconStyle.OLED_BLACK to R.string.app_icon_oled,
+                                dev.anilbeesetti.nextplayer.core.common.AppIconStyle.NEON to R.string.app_icon_neon,
+                            ).forEach { (style, labelRes) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = iconStyle == style,
+                                    onClick = {
+                                        iconStyle = style
+                                        dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
+                                            .switchAppIcon(iconContext, style)
+                                    },
+                                    label = { androidx.compose.material3.Text(text = stringResource(labelRes)) },
+                                )
+                            }
+                        }
+                    }
+                }
                 PreferenceSwitchWithDivider(
                     title = stringResource(id = R.string.app_theme),
                     description = state.preferences.themeConfig.name(),

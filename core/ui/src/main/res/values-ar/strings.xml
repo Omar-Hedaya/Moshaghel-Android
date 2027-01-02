@@ -1150,4 +1150,10 @@
     <string name="media_tags_album_field">الألبوم / المقرر</string>
     <string name="pocket_mode_title">وضع الجيب (شاشة سوداء مطفية)</string>
     <string name="pocket_mode_unlock_hint">اضغط مطوّلًا في أي مكان للفتح</string>
+    <string name="audio_visualizer_title">موجة صوتية متفاعلة</string>
+    <string name="ambient_glow_title">إضاءة محيطية (Ambient Glow)</string>
+    <string name="app_icon_picker_title">أيقونة التطبيق</string>
+    <string name="app_icon_classic">كلاسيكي</string>
+    <string name="app_icon_oled">أسود OLED</string>
+    <string name="app_icon_neon">نيون</string>
 </resources>

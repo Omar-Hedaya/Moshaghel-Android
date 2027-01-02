@@ -95,6 +95,10 @@ fun PlayerContentFrame(
             translationY = videoZoomAndContentScaleState.offset.y
         }
     Box(modifier.fillMaxSize()) {
+        dev.anilbeesetti.nextplayer.feature.player.moshaghel.AmbientGlowBackdrop(
+            enabled = dev.anilbeesetti.nextplayer.core.common.VisualPolishPreferencesStore
+                .isAmbientGlowEnabled(androidx.compose.ui.platform.LocalContext.current),
+        )
         if (deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
             Icon(
                 Icons.Outlined.CastConnected,

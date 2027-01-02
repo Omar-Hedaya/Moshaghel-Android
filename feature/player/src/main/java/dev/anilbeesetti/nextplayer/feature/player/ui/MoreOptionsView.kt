@@ -692,6 +692,31 @@ private fun MoreOptionsButtons(
                         onClick = { playerTools.showMediaTagsDialog = true },
                     )
                 }
+                item(key = R.string.audio_visualizer_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.audio_visualizer_title),
+                        painter = rememberVectorPainter(NextIcons.Audio),
+                        onClick = {
+                            val next = !dev.anilbeesetti.nextplayer.core.common
+                                .VisualPolishPreferencesStore.isAudioVisualizerEnabled(context)
+                            dev.anilbeesetti.nextplayer.core.common
+                                .VisualPolishPreferencesStore.setAudioVisualizerEnabled(context, next)
+                            playerTools.showAudioVisualizer = next
+                        },
+                    )
+                }
+                item(key = R.string.ambient_glow_title) {
+                    MoreOptionButton(
+                        label = stringResource(R.string.ambient_glow_title),
+                        painter = rememberVectorPainter(NextIcons.Appearance),
+                        onClick = {
+                            val next = !dev.anilbeesetti.nextplayer.core.common
+                                .VisualPolishPreferencesStore.isAmbientGlowEnabled(context)
+                            dev.anilbeesetti.nextplayer.core.common
+                                .VisualPolishPreferencesStore.setAmbientGlowEnabled(context, next)
+                        },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),
