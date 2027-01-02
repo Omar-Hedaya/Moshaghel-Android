@@ -110,14 +110,20 @@ fun OfflineAutoSubtitleDialog(
         errorMessage = null
 
         if (!forceRegenerate && existingCachedFile != null) {
-            AutoSubtitleCache.attachSrtToPlayer(
+            val attached = AutoSubtitleCache.attachSrtToPlayer(
                 player = player,
                 srtFile = existingCachedFile,
                 label = subtitleLabel,
+                language = selectedPack.langCode,
             )
-            activeSrtFile = existingCachedFile
-            Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
-            onDismiss()
+            if (attached) {
+                mediaTools.trackMismatchHintDismissed = true
+                activeSrtFile = existingCachedFile
+                Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+                onDismiss()
+            } else {
+                errorMessage = modelFailedText
+            }
             return
         }
 
@@ -159,12 +165,18 @@ fun OfflineAutoSubtitleDialog(
                 ).getOrThrow()
 
                 activeSrtFile = srtFile
-                AutoSubtitleCache.attachSrtToPlayer(
+                val attached = AutoSubtitleCache.attachSrtToPlayer(
                     player = player,
                     srtFile = srtFile,
                     label = subtitleLabel,
+                    language = selectedPack.langCode,
                 )
-                Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+                if (attached) {
+                    mediaTools.trackMismatchHintDismissed = true
+                    Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
+                } else {
+                    errorMessage = modelFailedText
+                }
                 if (!hasGeminiKey) {
                     onDismiss()
                 }
@@ -191,7 +203,9 @@ fun OfflineAutoSubtitleDialog(
         errorMessage = null
 
         if (cachedAiFile != null && task == GeminiSrtTask.POLISH_ARABIC && cachedAiFile == source) {
-            AutoSubtitleCache.attachSrtToPlayer(player, cachedAiFile, subtitleLabel)
+            if (AutoSubtitleCache.attachSrtToPlayer(player, cachedAiFile, subtitleLabel, "ar")) {
+                mediaTools.trackMismatchHintDismissed = true
+            }
             Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
             onDismiss()
             return
@@ -212,7 +226,9 @@ fun OfflineAutoSubtitleDialog(
                     normalizeRtl = mediaTools.normalizeArabicSubtitles,
                     onProgress = { stageProgress = it },
                 ).getOrThrow()
-                AutoSubtitleCache.attachSrtToPlayer(player, aiFile, subtitleLabel)
+                if (AutoSubtitleCache.attachSrtToPlayer(player, aiFile, subtitleLabel, "ar")) {
+                    mediaTools.trackMismatchHintDismissed = true
+                }
                 Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
                 onDismiss()
             } catch (_: CancellationException) {

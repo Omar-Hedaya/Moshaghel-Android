@@ -1173,4 +1173,7 @@
     <string name="gemini_fetch_models_button">Fetch latest models</string>
     <string name="gemini_test_connection_button">Test key &amp; model</string>
     <string name="gemini_models_fetched_count">Loaded %1$d available models</string>
+    <string name="ytdlp_update_chip">Update yt-dlp (%1$s)</string>
+    <string name="ytdlp_updating">Updating yt-dlp…</string>
+    <string name="ytdlp_update_success">yt-dlp updated (%1$s)</string>
 </resources>

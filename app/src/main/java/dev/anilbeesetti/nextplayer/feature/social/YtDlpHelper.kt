@@ -116,6 +116,8 @@ object YtDlpHelper {
             if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
         )
         addOption("--restrict-filenames")
+        addOption("--no-update")
+        addOption("--no-warnings")
         if (!allowPlaylist) {
             addOption("--no-playlist")
         }
@@ -125,6 +127,24 @@ object YtDlpHelper {
             addOption("--audio-format", "m4a")
         }
     }
+
+    internal fun extractConciseError(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return "Unknown yt-dlp error"
+        val errorLine = text.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("ERROR:", ignoreCase = true) }
+        return errorLine ?: text.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("WARNING:", ignoreCase = true) }
+            .lastOrNull()
+            ?: text.take(220)
+    }
+
+    fun getYtDlpVersion(context: Context): String = runCatching {
+        ensureInitializedResult(context)
+        YoutubeDL.getInstance().version(context.applicationContext)?.takeIf { it.isNotBlank() } ?: "—"
+    }.getOrDefault("—")
 
     @Volatile
     private var lastInitError: String? = null
@@ -177,6 +197,8 @@ object YtDlpHelper {
         val videoReq = YoutubeDLRequest(url).apply {
             addOption("-f", quality.formatSelector)
             addOption("--no-playlist")
+            addOption("--no-update")
+            addOption("--no-warnings")
             attachCookiesIfPresent(context)
         }
         val info = YoutubeDL.getInstance().getInfo(videoReq)
@@ -186,6 +208,8 @@ object YtDlpHelper {
             val audioReq = YoutubeDLRequest(url).apply {
                 addOption("-f", SocialQuality.AUDIO_ONLY.formatSelector)
                 addOption("--no-playlist")
+                addOption("--no-update")
+                addOption("--no-warnings")
                 attachCookiesIfPresent(context)
             }
             YoutubeDL.getInstance().getInfo(audioReq).url?.takeIf { it.isNotBlank() }
@@ -198,6 +222,8 @@ object YtDlpHelper {
             durationSec = info.duration.toLong().coerceAtLeast(0L),
             ext = info.ext?.ifBlank { "mp4" } ?: "mp4",
         )
+    }.recoverCatching { err ->
+        throw IllegalStateException(extractConciseError(err.message), err)
     }
 
     fun downloadToMoshaghel(
@@ -253,6 +279,8 @@ object YtDlpHelper {
         } finally {
             runCatching { workDir.deleteRecursively() }
         }
+    }.recoverCatching { err ->
+        throw IllegalStateException(extractConciseError(err.message), err)
     }
 
     fun updateEngine(context: Context): Result<String> = runCatching {

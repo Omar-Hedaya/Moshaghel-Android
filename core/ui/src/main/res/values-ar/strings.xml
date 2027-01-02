@@ -1194,4 +1194,7 @@
     <string name="gemini_fetch_models_button">جلب أحدث الموديلات</string>
     <string name="gemini_test_connection_button">اختبار المفتاح والموديل</string>
     <string name="gemini_models_fetched_count">تم جلب %1$d موديل متاح لمفتاحك</string>
+    <string name="ytdlp_update_chip">تحديث yt-dlp (الإصدار: %1$s)</string>
+    <string name="ytdlp_updating">جاري تحديث yt-dlp…</string>
+    <string name="ytdlp_update_success">تم تحديث yt-dlp بنجاح (الإصدار: %1$s)</string>
 </resources>

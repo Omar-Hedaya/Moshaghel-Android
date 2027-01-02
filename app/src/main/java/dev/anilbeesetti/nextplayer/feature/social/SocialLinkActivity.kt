@@ -253,6 +253,48 @@ private fun SocialLinkScreen(
                         )
                     },
                 )
+                var ytVersion by remember { mutableStateOf("—") }
+                var isUpdatingEngine by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    ytVersion = withContext(Dispatchers.IO) {
+                        YtDlpHelper.getYtDlpVersion(context)
+                    }
+                }
+                FilterChip(
+                    selected = false,
+                    enabled = !isUpdatingEngine && !isParsing && !isDownloading,
+                    onClick = {
+                        isUpdatingEngine = true
+                        errorMessage = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                YtDlpHelper.updateEngine(context)
+                            }
+                            ytVersion = withContext(Dispatchers.IO) {
+                                YtDlpHelper.getYtDlpVersion(context)
+                            }
+                            isUpdatingEngine = false
+                            result.onSuccess {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.ytdlp_update_success, ytVersion),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }.onFailure { err ->
+                                errorMessage = err.message ?: context.getString(R.string.ytdlp_update_failed)
+                            }
+                        }
+                    },
+                    label = {
+                        Text(
+                            text = if (isUpdatingEngine) {
+                                stringResource(R.string.ytdlp_updating)
+                            } else {
+                                stringResource(R.string.ytdlp_update_chip, ytVersion)
+                            },
+                        )
+                    },
+                )
             }
 
             if (isPlaylist) {

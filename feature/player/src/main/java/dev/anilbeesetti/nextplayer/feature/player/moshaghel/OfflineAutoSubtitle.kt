@@ -498,13 +498,28 @@ object AutoSubtitleCache {
         player: Player,
         srtFile: File,
         label: String,
-    ) {
-        val currentItem = player.currentMediaItem ?: return
+        language: String? = null,
+    ): Boolean {
+        val currentItem = player.currentMediaItem ?: return false
+        val validSrt = runCatching {
+            srtFile.exists() && srtFile.length() > 0L &&
+                srtFile.readText(Charsets.UTF_8).contains("-->")
+        }.getOrDefault(false)
+        if (!validSrt) return false
+
+        val resolvedLang = language?.takeIf { it.isNotBlank() }
+            ?: when {
+                srtFile.name.endsWith(".en.srt", ignoreCase = true) -> "en"
+                srtFile.name.endsWith(".fr.srt", ignoreCase = true) -> "fr"
+                else -> "ar"
+            }
+
         val subtitleUri = Uri.fromFile(srtFile)
         val subConfig = MediaItem.SubtitleConfiguration.Builder(subtitleUri)
             .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+            .setLanguage(resolvedLang)
             .setLabel(label)
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_AUTOSELECT)
             .build()
         val existing = currentItem.localConfiguration
             ?.subtitleConfigurations
@@ -516,12 +531,23 @@ object AutoSubtitleCache {
         val position = player.currentPosition.coerceAtLeast(0L)
         val wasPlaying = player.isPlaying
         val index = player.currentMediaItemIndex
+
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setPreferredTextLanguage(resolvedLang)
+            .build()
+
         player.replaceMediaItem(
             index,
             updated,
         )
+        if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        }
         player.seekTo(position)
         if (wasPlaying) player.play()
+        return true
     }
 
     internal fun formatSrt(cues: List<GeneratedSubtitleCue>): String {
