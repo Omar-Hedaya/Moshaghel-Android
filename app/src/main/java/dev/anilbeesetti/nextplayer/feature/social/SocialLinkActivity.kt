@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -40,8 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,6 +109,7 @@ private fun SocialLinkScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
     var urlInput by remember { mutableStateOf(initialUrl) }
@@ -113,6 +121,8 @@ private fun SocialLinkScreen(
     var progressInfo by remember { mutableStateOf<DownloadProgressInfo?>(null) }
     var parsedMedia by remember { mutableStateOf<ParsedSocialMedia?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var aiDiagnosis by remember { mutableStateOf<String?>(null) }
+    var isDiagnosing by remember { mutableStateOf(false) }
     var dataSaverEnabled by remember { mutableStateOf(false) }
     var hasCookies by remember { mutableStateOf(YtDlpHelper.hasCookies(context)) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -154,6 +164,8 @@ private fun SocialLinkScreen(
         if (clean.isBlank()) return
         isParsing = true
         errorMessage = null
+        aiDiagnosis = null
+        isDiagnosing = false
         parsedMedia = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -180,6 +192,8 @@ private fun SocialLinkScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -300,6 +314,7 @@ private fun SocialLinkScreen(
                     onClick = {
                         isUpdatingEngine = true
                         errorMessage = null
+                        aiDiagnosis = null
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 YtDlpHelper.updateEngine(context)
@@ -338,6 +353,7 @@ private fun SocialLinkScreen(
                         isDownloading = true
                         downloadProgress = 0f
                         errorMessage = null
+                        aiDiagnosis = null
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 YtDlpHelper.downloadToMoshaghel(
@@ -395,11 +411,105 @@ private fun SocialLinkScreen(
             }
 
             errorMessage?.let { err ->
-                Text(
-                    text = err,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Surface(
+                    color = Color(0xFF121212),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = err,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(err))
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.social_error_copied),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.social_copy_error))
+                            }
+                            OutlinedButton(
+                                enabled = !isDiagnosing,
+                                onClick = {
+                                    isDiagnosing = true
+                                    aiDiagnosis = null
+                                    val q = effectiveQuality()
+                                    val qualityLabel = when (q) {
+                                        SocialQuality.Q360P -> "360p"
+                                        SocialQuality.Q720P -> "720p"
+                                        SocialQuality.Q1080P -> "1080p"
+                                        SocialQuality.BEST -> "Best"
+                                        SocialQuality.AUDIO_ONLY -> selectedAudioFormat.label
+                                    }
+                                    scope.launch {
+                                        val res = YtDlpHelper.diagnoseErrorWithAi(
+                                            context = context,
+                                            errorText = err,
+                                            qualityLabel = qualityLabel,
+                                            audioOnly = q.isAudioOnly,
+                                        )
+                                        isDiagnosing = false
+                                        aiDiagnosis = res.getOrElse { failure ->
+                                            failure.message ?: context.getString(R.string.social_parse_failed)
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (isDiagnosing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                                    Text(text = stringResource(R.string.social_ai_diagnosing))
+                                } else {
+                                    Text(text = stringResource(R.string.social_ai_diagnose))
+                                }
+                            }
+                        }
+                        aiDiagnosis?.let { diag ->
+                            Surface(
+                                color = Color(0xFF1A1D21),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.social_ai_diagnosis_title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    SelectionContainer {
+                                        Text(
+                                            text = diag,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             parsedMedia?.let { media ->
@@ -437,6 +547,7 @@ private fun SocialLinkScreen(
                         downloadProgress = 0f
                         progressInfo = null
                         errorMessage = null
+                        aiDiagnosis = null
                         historyItems = DownloadsHistoryStore.upsert(
                             context,
                             DownloadHistoryEntry(

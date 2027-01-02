@@ -1186,4 +1186,9 @@
     <string name="social_stats_speed">Speed: %1$s</string>
     <string name="social_stats_eta">ETA: %1$s</string>
     <string name="social_stats_size">Size: %1$s</string>
+    <string name="social_copy_error">Copy Error</string>
+    <string name="social_error_copied">Error copied</string>
+    <string name="social_ai_diagnose">Diagnose with AI</string>
+    <string name="social_ai_diagnosing">Analyzing error…</string>
+    <string name="social_ai_diagnosis_title">AI Diagnosis</string>
 </resources>

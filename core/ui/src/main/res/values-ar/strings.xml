@@ -1207,4 +1207,9 @@
     <string name="social_stats_speed">السرعة: %1$s</string>
     <string name="social_stats_eta">المتبقي: %1$s</string>
     <string name="social_stats_size">الحجم: %1$s</string>
+    <string name="social_copy_error">نسخ الخطأ</string>
+    <string name="social_error_copied">تم نسخ الخطأ</string>
+    <string name="social_ai_diagnose">تشخيص بالـ AI</string>
+    <string name="social_ai_diagnosing">جارٍ تحليل الخطأ…</string>
+    <string name="social_ai_diagnosis_title">تشخيص الذكاء الاصطناعي</string>
 </resources>

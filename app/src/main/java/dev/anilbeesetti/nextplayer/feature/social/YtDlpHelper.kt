@@ -3,10 +3,14 @@ package dev.anilbeesetti.nextplayer.feature.social
 import android.content.Context
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient
+import dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class AudioDownloadFormat(
     val formatId: String,
@@ -28,11 +32,11 @@ enum class SocialQuality(
     val formatSelector: String,
     val isAudioOnly: Boolean = false,
 ) {
-    Q360P("best[height<=360]/best"),
-    Q720P("best[height<=720]/best"),
-    Q1080P("best[height<=1080]/best"),
-    BEST("best"),
-    AUDIO_ONLY("bestaudio/best", isAudioOnly = true),
+    Q360P("best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+bestaudio/best"),
+    Q720P("best[height<=720][ext=mp4]/best[height<=720]/bestvideo[height<=720]+bestaudio/best"),
+    Q1080P("best[height<=1080][ext=mp4]/best[height<=1080]/bestvideo[height<=1080]+bestaudio/best"),
+    BEST("best[ext=mp4]/bestvideo*+bestaudio/best"),
+    AUDIO_ONLY("bestaudio[ext=m4a]/bestaudio/best", isAudioOnly = true),
 }
 
 data class ParsedSocialMedia(
@@ -56,12 +60,22 @@ object YtDlpHelper {
     private val PLAYLIST_URL_REGEX = Regex(
         """(?i)([?&]list=|youtube\.com/playlist|youtube\.com/@|youtube\.com/channel/|youtube\.com/c/|facebook\.com/.*/playlists)""",
     )
+    private val YOUTUBE_URL_REGEX = Regex(
+        """(?i)(youtube\.com|youtu\.be|youtube-nocookie\.com)""",
+    )
+    private val FALLBACK_FORMAT_SELECTORS = listOf(
+        "bestvideo*+bestaudio/best",
+        "best",
+    )
     private val SPEED_REGEX = Regex("""at\s+([0-9.]+(?:[KMG]i?B)/s)""", RegexOption.IGNORE_CASE)
     private val ETA_REGEX = Regex("""ETA\s+([0-9:]+)""", RegexOption.IGNORE_CASE)
     private val SIZE_REGEX = Regex("""of\s+~?([0-9.]+(?:[KMG]i?B))""", RegexOption.IGNORE_CASE)
 
     @Volatile
     private var initialized = false
+
+    @Volatile
+    private var lastKnownVersion: String? = null
 
     fun parseProgressLine(
         line: String?,
@@ -84,6 +98,23 @@ object YtDlpHelper {
     fun isPlaylistUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         return PLAYLIST_URL_REGEX.containsMatchIn(url)
+    }
+
+    fun isYouTubeUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return YOUTUBE_URL_REGEX.containsMatchIn(url)
+    }
+
+    internal fun isFormatUnavailableError(message: String?): Boolean {
+        val text = message?.lowercase().orEmpty()
+        return text.contains("requested format is not available") ||
+            text.contains("no video formats found")
+    }
+
+    private fun YoutubeDLRequest.attachYouTubeDefaultsIfNeeded(url: String): YoutubeDLRequest = apply {
+        if (isYouTubeUrl(url)) {
+            addOption("--extractor-args", "youtube:player_client=android,web")
+        }
     }
 
     /**
@@ -142,8 +173,9 @@ object YtDlpHelper {
         quality: SocialQuality,
         allowPlaylist: Boolean = false,
         audioFormat: AudioDownloadFormat = AudioDownloadFormat.M4A,
+        formatOverride: String? = null,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
-        addOption("-f", quality.formatSelector)
+        addOption("-f", formatOverride ?: quality.formatSelector)
         addOption(
             "-o",
             if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
@@ -152,6 +184,7 @@ object YtDlpHelper {
         addOption("--continue")
         addOption("--no-update")
         addOption("--no-warnings")
+        attachYouTubeDefaultsIfNeeded(url)
         if (!allowPlaylist) {
             addOption("--no-playlist")
         }
@@ -176,9 +209,25 @@ object YtDlpHelper {
     }
 
     fun getYtDlpVersion(context: Context): String = runCatching {
-        ensureInitializedResult(context)
-        YoutubeDL.getInstance().version(context.applicationContext)?.takeIf { it.isNotBlank() } ?: "—"
-    }.getOrDefault("—")
+        val initRes = ensureInitializedResult(context)
+        if (initRes.isFailure) return@runCatching lastKnownVersion ?: "—"
+        val appCtx = context.applicationContext
+        val instance = YoutubeDL.getInstance()
+        val direct = runCatching { instance.version(appCtx)?.trim() }.getOrNull()
+        if (!direct.isNullOrBlank()) {
+            lastKnownVersion = direct
+            return@runCatching direct
+        }
+        val reflected = runCatching {
+            val method = instance.javaClass.getMethod("versionName", Context::class.java)
+            (method.invoke(instance, appCtx) as? String)?.trim()
+        }.getOrNull()
+        if (!reflected.isNullOrBlank()) {
+            lastKnownVersion = reflected
+            return@runCatching reflected
+        }
+        lastKnownVersion ?: "—"
+    }.getOrDefault(lastKnownVersion ?: "—")
 
     @Volatile
     private var lastInitError: String? = null
@@ -222,31 +271,51 @@ object YtDlpHelper {
         }
     }
 
+    private fun fetchInfoWithFallback(
+        context: Context,
+        url: String,
+        primaryFormat: String,
+    ) = run {
+        val candidates = (listOf(primaryFormat) + FALLBACK_FORMAT_SELECTORS).distinct()
+        var lastErr: Throwable? = null
+        for ((index, formatSelector) in candidates.withIndex()) {
+            val req = YoutubeDLRequest(url).apply {
+                addOption("-f", formatSelector)
+                addOption("--no-playlist")
+                addOption("--no-update")
+                addOption("--no-warnings")
+                attachYouTubeDefaultsIfNeeded(url)
+                attachCookiesIfPresent(context)
+            }
+            val attempt = runCatching { YoutubeDL.getInstance().getInfo(req) }
+            if (attempt.isSuccess) return@run attempt.getOrThrow()
+            lastErr = attempt.exceptionOrNull()
+            if (index < candidates.lastIndex && !isFormatUnavailableError(lastErr?.message)) {
+                throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+            }
+        }
+        throw lastErr ?: IllegalStateException("yt-dlp getInfo failed")
+    }
+
     fun parseMedia(
         context: Context,
         url: String,
         quality: SocialQuality,
     ): Result<ParsedSocialMedia> = runCatching {
         requireInitialized(context)
-        val videoReq = YoutubeDLRequest(url).apply {
-            addOption("-f", quality.formatSelector)
-            addOption("--no-playlist")
-            addOption("--no-update")
-            addOption("--no-warnings")
-            attachCookiesIfPresent(context)
-        }
-        val info = YoutubeDL.getInstance().getInfo(videoReq)
+        val info = fetchInfoWithFallback(
+            context = context,
+            url = url,
+            primaryFormat = quality.formatSelector,
+        )
         val directUrl = info.url?.takeIf { it.isNotBlank() }
             ?: error("Could not extract playable URL")
         val audioUrl = runCatching {
-            val audioReq = YoutubeDLRequest(url).apply {
-                addOption("-f", SocialQuality.AUDIO_ONLY.formatSelector)
-                addOption("--no-playlist")
-                addOption("--no-update")
-                addOption("--no-warnings")
-                attachCookiesIfPresent(context)
-            }
-            YoutubeDL.getInstance().getInfo(audioReq).url?.takeIf { it.isNotBlank() }
+            fetchInfoWithFallback(
+                context = context,
+                url = url,
+                primaryFormat = SocialQuality.AUDIO_ONLY.formatSelector,
+            ).url?.takeIf { it.isNotBlank() }
         }.getOrNull()
 
         ParsedSocialMedia(
@@ -274,19 +343,38 @@ object YtDlpHelper {
         val workDir = File(context.cacheDir, "ytdlp_resume_$urlHash").apply {
             mkdirs()
         }
-        val req = buildSafeDownloadRequest(
-            url = url,
-            outputDir = workDir,
-            quality = quality,
-            allowPlaylist = allowPlaylist,
-            audioFormat = audioFormat,
-        ).attachCookiesIfPresent(context)
-        YoutubeDL.getInstance().execute(req) { progress, _, line ->
-            val info = parseProgressLine(line, progress)
-            if (progress >= 0f) {
-                onProgress(info.fraction)
+        val candidates = (listOf(quality.formatSelector) + FALLBACK_FORMAT_SELECTORS).distinct()
+        var lastErr: Throwable? = null
+        var succeeded = false
+        for ((index, formatSelector) in candidates.withIndex()) {
+            val req = buildSafeDownloadRequest(
+                url = url,
+                outputDir = workDir,
+                quality = quality,
+                allowPlaylist = allowPlaylist,
+                audioFormat = audioFormat,
+                formatOverride = formatSelector,
+            ).attachCookiesIfPresent(context)
+            val attempt = runCatching {
+                YoutubeDL.getInstance().execute(req) { progress, _, line ->
+                    val info = parseProgressLine(line, progress)
+                    if (progress >= 0f) {
+                        onProgress(info.fraction)
+                    }
+                    onProgressInfo(info)
+                }
             }
-            onProgressInfo(info)
+            if (attempt.isSuccess) {
+                succeeded = true
+                break
+            }
+            lastErr = attempt.exceptionOrNull()
+            if (index < candidates.lastIndex && !isFormatUnavailableError(lastErr?.message)) {
+                throw lastErr ?: IllegalStateException("yt-dlp download failed")
+            }
+        }
+        if (!succeeded) {
+            throw lastErr ?: IllegalStateException("yt-dlp download failed")
         }
         val downloadedFiles = workDir.listFiles()
             ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
@@ -326,6 +414,39 @@ object YtDlpHelper {
             context.applicationContext,
             YoutubeDL.UpdateChannel.STABLE,
         )
+        getYtDlpVersion(context)
         status?.name ?: "DONE"
+    }
+
+    suspend fun diagnoseErrorWithAi(
+        context: Context,
+        errorText: String,
+        qualityLabel: String,
+        audioOnly: Boolean,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiKey = PlaybackAdvancedSettingsStore.getGeminiApiKey(context)
+            if (apiKey.isBlank()) {
+                error("يرجى إضافة مفتاح Gemini API أولاً من إعدادات الترجمة (BYOK)")
+            }
+            val modelId = PlaybackAdvancedSettingsStore.getGeminiModel(context)
+            val mode = if (audioOnly) "صوت فقط" else "فيديو ($qualityLabel)"
+            val prompt = buildString {
+                appendLine("أنت مساعد تقني لتطبيق مشغّل فيديو أندرويد يستخدم yt-dlp.")
+                appendLine("اشرح سبب الخطأ التالي في سطرين أو 3 سطور عربية بسيطة ومختصرة مع خطوات عملية (مثل تحديث yt-dlp أو خفض الجودة أو استيراد cookies.txt).")
+                appendLine("الوضع المختار: $mode")
+                appendLine("الخطأ:")
+                appendLine(errorText.take(1200))
+            }
+            val response = GeminiModelsClient.generateTextSync(
+                apiKey = apiKey,
+                modelId = modelId,
+                prompt = prompt,
+            ).trim()
+            if (response.isBlank()) {
+                error("لم يُرجع النموذج تشخيصاً، حاول مرة أخرى")
+            }
+            response
+        }
     }
 }
