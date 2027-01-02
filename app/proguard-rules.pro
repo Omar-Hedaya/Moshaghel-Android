@@ -67,15 +67,29 @@
 -keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult { *; }
 -keep enum dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder { *; }
 
-# youtubedl-android (yt-dlp) & reflection / Python unpacker dependencies
+# youtubedl-android (yt-dlp) & transitive archive / JSON / reflection dependencies
 -keep class com.yausername.** { *; }
+-keep class io.github.junkfood02.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keep class org.apache.commons.io.** { *; }
+-keep class org.apache.commons.lang3.** { *; }
+-keep class org.tukaani.** { *; }
+-keep class com.github.luben.zstd.** { *; }
 -keep class net.lingala.zip4j.** { *; }
 -keep class com.fasterxml.jackson.** { *; }
--keep class org.apache.commons.io.** { *; }
+-keep class com.google.gson.** { *; }
 -keep class dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper { *; }
 -dontwarn com.fasterxml.jackson.**
 -dontwarn net.lingala.zip4j.**
 -dontwarn org.apache.commons.io.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.apache.commons.lang3.**
+-dontwarn org.tukaani.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn com.google.gson.**
+-dontwarn java.nio.file.**
+-dontwarn javax.naming.**
+-dontwarn org.brotli.**
 
 # ML Kit On-Device Translation (optional runtime model download)
 -keep class com.google.mlkit.nl.translate.** { *; }

@@ -49,6 +49,7 @@ import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
 import dev.anilbeesetti.nextplayer.settings.utils.LocalesHelper
 import java.nio.charset.Charset
+import kotlinx.coroutines.launch
 
 @Composable
 fun SubtitlePreferencesScreen(viewModel: SubtitlePreferencesViewModel) {
@@ -222,6 +223,145 @@ private fun SubtitlePreferencesScreenContent(
                         dismissButton = {
                             androidx.compose.material3.TextButton(
                                 onClick = { showGeminiKeyDialog = false },
+                            ) {
+                                androidx.compose.material3.Text(text = stringResource(id = R.string.cancel))
+                            }
+                        },
+                    )
+                }
+                var showGeminiModelDialog by remember { mutableStateOf(false) }
+                var activeGeminiModel by remember {
+                    mutableStateOf(
+                        dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                            .getGeminiModel(context),
+                    )
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.gemini_model_title),
+                    description = activeGeminiModel,
+                    icon = NextIcons.Subtitle,
+                    onClick = { showGeminiModelDialog = true },
+                )
+                if (showGeminiModelDialog) {
+                    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+                    var modelInput by remember { mutableStateOf(activeGeminiModel) }
+                    var fetchedModels by remember { mutableStateOf<List<String>>(emptyList()) }
+                    var isBusy by remember { mutableStateOf(false) }
+                    var statusMessage by remember { mutableStateOf<String?>(null) }
+                    var isError by remember { mutableStateOf(false) }
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { if (!isBusy) showGeminiModelDialog = false },
+                        title = { androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_model_title)) },
+                        text = {
+                            Column(
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = modelInput,
+                                    onValueChange = { modelInput = it },
+                                    singleLine = true,
+                                    label = { androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_model_hint)) },
+                                )
+                                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                                androidx.compose.foundation.layout.FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    val choices = (dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient.PRESET_MODELS + fetchedModels)
+                                        .distinct()
+                                    choices.forEach { id ->
+                                        androidx.compose.material3.FilterChip(
+                                            selected = modelInput.trim().removePrefix("models/") == id,
+                                            onClick = { modelInput = id },
+                                            label = { androidx.compose.material3.Text(text = id) },
+                                        )
+                                    }
+                                }
+                                androidx.compose.material3.FilledTonalButton(
+                                    enabled = !isBusy,
+                                    onClick = {
+                                        val key = dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                            .getGeminiApiKey(context)
+                                        isBusy = true
+                                        statusMessage = null
+                                        isError = false
+                                        coroutineScope.launch {
+                                            dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient
+                                                .fetchAvailableModels(key)
+                                                .onSuccess { list ->
+                                                    fetchedModels = list
+                                                    statusMessage = context.getString(R.string.gemini_models_fetched_count, list.size)
+                                                    isError = false
+                                                }
+                                                .onFailure { err ->
+                                                    statusMessage = err.message ?: "خطأ"
+                                                    isError = true
+                                                }
+                                            isBusy = false
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_fetch_models_button))
+                                }
+                                androidx.compose.material3.FilledTonalButton(
+                                    enabled = !isBusy,
+                                    onClick = {
+                                        val key = dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                            .getGeminiApiKey(context)
+                                        isBusy = true
+                                        statusMessage = null
+                                        isError = false
+                                        coroutineScope.launch {
+                                            dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient
+                                                .testConnection(key, modelInput)
+                                                .onSuccess { msg ->
+                                                    statusMessage = msg
+                                                    isError = false
+                                                }
+                                                .onFailure { err ->
+                                                    statusMessage = err.message ?: "خطأ"
+                                                    isError = true
+                                                }
+                                            isBusy = false
+                                        }
+                                    },
+                                ) {
+                                    androidx.compose.material3.Text(text = stringResource(id = R.string.gemini_test_connection_button))
+                                }
+                                if (isBusy) {
+                                    androidx.compose.material3.LinearProgressIndicator()
+                                }
+                                if (!statusMessage.isNullOrBlank()) {
+                                    androidx.compose.material3.Text(
+                                        text = statusMessage.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isError) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(
+                                enabled = !isBusy,
+                                onClick = {
+                                    dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                        .setGeminiModel(context, modelInput)
+                                    activeGeminiModel = dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
+                                        .getGeminiModel(context)
+                                    showGeminiModelDialog = false
+                                },
+                            ) {
+                                androidx.compose.material3.Text(text = stringResource(id = R.string.save))
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(
+                                enabled = !isBusy,
+                                onClick = { showGeminiModelDialog = false },
                             ) {
                                 androidx.compose.material3.Text(text = stringResource(id = R.string.cancel))
                             }

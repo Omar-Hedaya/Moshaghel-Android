@@ -1189,4 +1189,9 @@
     <string name="gemini_srt_polish_button">تحسين الترجمة (AI)</string>
     <string name="gemini_srt_translate_button">ترجمة للعربي (AI)</string>
     <string name="gemini_srt_processing">جاري تحسين نص الترجمة بالذكاء الاصطناعي…</string>
+    <string name="gemini_model_title">موديل Gemini</string>
+    <string name="gemini_model_hint">اسم الموديل (مثال: gemini-3.5-flash-lite)</string>
+    <string name="gemini_fetch_models_button">جلب أحدث الموديلات</string>
+    <string name="gemini_test_connection_button">اختبار المفتاح والموديل</string>
+    <string name="gemini_models_fetched_count">تم جلب %1$d موديل متاح لمفتاحك</string>
 </resources>

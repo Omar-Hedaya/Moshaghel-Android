@@ -122,7 +122,9 @@ object PlaybackAdvancedSettingsStore {
     }
 
     private const val KEY_GEMINI_API_KEY = "gemini_api_key_byok"
+    private const val KEY_GEMINI_MODEL = "gemini_model_name"
     private const val KEY_GEMINI_NOTICE_SHOWN = "gemini_srt_notice_shown"
+    const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
     fun getGeminiApiKey(context: Context): String = runCatching {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -139,6 +141,28 @@ object PlaybackAdvancedSettingsStore {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_GEMINI_API_KEY, apiKey.trim())
+                .apply()
+        }
+    }
+
+    fun getGeminiModel(context: Context): String = runCatching {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL)
+            .orEmpty()
+            .trim()
+            .removePrefix("models/")
+            .ifBlank { DEFAULT_GEMINI_MODEL }
+    }.getOrDefault(DEFAULT_GEMINI_MODEL)
+
+    fun setGeminiModel(
+        context: Context,
+        model: String,
+    ) {
+        val cleaned = model.trim().removePrefix("models/").ifBlank { DEFAULT_GEMINI_MODEL }
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_GEMINI_MODEL, cleaned)
                 .apply()
         }
     }

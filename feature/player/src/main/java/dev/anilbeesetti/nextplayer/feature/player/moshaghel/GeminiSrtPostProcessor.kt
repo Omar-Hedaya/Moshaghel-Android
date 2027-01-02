@@ -1,18 +1,15 @@
 package dev.anilbeesetti.nextplayer.feature.player.moshaghel
 
 import android.content.Context
+import dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient
 import dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 
 enum class GeminiSrtTask {
     POLISH_ARABIC,
@@ -25,8 +22,6 @@ enum class GeminiSrtTask {
  * preserving every SRT cue index and timestamp locally.
  */
 object GeminiSrtPostProcessor {
-    private const val MODEL_ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
     private const val DEFAULT_CHUNK_SIZE = 25
 
     fun cachedAiFileName(videoBaseName: String): String {
@@ -113,6 +108,7 @@ object GeminiSrtPostProcessor {
             if (apiKey.isBlank()) {
                 error("يرجى إضافة مفتاح Gemini API من إعدادات الترجمة أولاً")
             }
+            val modelId = PlaybackAdvancedSettingsStore.getGeminiModel(context)
 
             val raw = sourceSrtFile.readText(Charsets.UTF_8)
             val cues = ArabicSubtitleFallback.parseSrtBlocks(raw)
@@ -126,7 +122,11 @@ object GeminiSrtPostProcessor {
             chunks.forEachIndexed { idx, chunk ->
                 coroutineContext.ensureActive()
                 val prompt = buildPrompt(chunk, task)
-                val aiText = callGeminiTextOnly(apiKey, prompt)
+                val aiText = GeminiModelsClient.generateTextSync(
+                    apiKey = apiKey,
+                    modelId = modelId,
+                    prompt = prompt,
+                )
                 mergedAll.addAll(mergeAiResponse(chunk, aiText))
                 onProgress(((idx + 1).toFloat() / chunks.size.toFloat()).coerceIn(0f, 0.99f))
             }
@@ -148,50 +148,6 @@ object GeminiSrtPostProcessor {
             val subsDir = MoshaghelStorageManager.ensureFolder(context, MoshaghelFolder.SUBTITLES)
             onProgress(1f)
             File(subsDir, saved.fileName)
-        }
-    }
-
-    private fun callGeminiTextOnly(
-        apiKey: String,
-        prompt: String,
-    ): String {
-        val url = URL("$MODEL_ENDPOINT?key=$apiKey")
-        val bodyJson = JSONObject().put(
-            "contents",
-            JSONArray().put(
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", prompt)),
-                ),
-            ),
-        ).toString()
-
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 20_000
-            readTimeout = 45_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        }
-        try {
-            conn.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val respStr = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                error("Gemini API HTTP $code")
-            }
-            val root = JSONObject(respStr)
-            return root
-                .optJSONArray("candidates")
-                ?.optJSONObject(0)
-                ?.optJSONObject("content")
-                ?.optJSONArray("parts")
-                ?.optJSONObject(0)
-                ?.optString("text", "")
-                .orEmpty()
-        } finally {
-            runCatching { conn.disconnect() }
         }
     }
 }
