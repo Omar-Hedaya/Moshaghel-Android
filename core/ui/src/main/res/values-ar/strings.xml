@@ -1197,4 +1197,14 @@
     <string name="ytdlp_update_chip">تحديث yt-dlp (الإصدار: %1$s)</string>
     <string name="ytdlp_updating">جاري تحديث yt-dlp…</string>
     <string name="ytdlp_update_success">تم تحديث yt-dlp بنجاح (الإصدار: %1$s)</string>
+    <string name="social_audio_format_title">صيغة الصوت</string>
+    <string name="social_downloads_history">التحميلات</string>
+    <string name="social_downloads_empty">لا توجد تحميلات بعد</string>
+    <string name="social_retry_download">إعادة المحاولة</string>
+    <string name="social_status_completed">مكتمل</string>
+    <string name="social_status_failed">فشل</string>
+    <string name="social_status_downloading">جاري التحميل…</string>
+    <string name="social_stats_speed">السرعة: %1$s</string>
+    <string name="social_stats_eta">المتبقي: %1$s</string>
+    <string name="social_stats_size">الحجم: %1$s</string>
 </resources>

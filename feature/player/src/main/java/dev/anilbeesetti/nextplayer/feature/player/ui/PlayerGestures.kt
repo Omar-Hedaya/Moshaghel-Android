@@ -136,15 +136,10 @@ fun PlayerGestures(
                         },
                         onStart = {
                             tapGestureState.handleLongPress()
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
                         onSwipe = tapGestureState::handleLongPressSwipe,
                         onHorizontalMove = { horizontalFraction ->
-                            if (tapGestureState.updateLongPressSpeed(horizontalFraction)) {
-                                hapticFeedback.performHapticFeedback(
-                                    HapticFeedbackType.TextHandleMove,
-                                )
-                            }
+                            tapGestureState.updateLongPressSpeed(horizontalFraction)
                         },
                         onEnd = tapGestureState::handleOnLongPressRelease,
                     )

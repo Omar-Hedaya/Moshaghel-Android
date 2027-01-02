@@ -1176,4 +1176,14 @@
     <string name="ytdlp_update_chip">Update yt-dlp (%1$s)</string>
     <string name="ytdlp_updating">Updating yt-dlp…</string>
     <string name="ytdlp_update_success">yt-dlp updated (%1$s)</string>
+    <string name="social_audio_format_title">Audio format</string>
+    <string name="social_downloads_history">Downloads</string>
+    <string name="social_downloads_empty">No downloads yet</string>
+    <string name="social_retry_download">Retry</string>
+    <string name="social_status_completed">Completed</string>
+    <string name="social_status_failed">Failed</string>
+    <string name="social_status_downloading">Downloading…</string>
+    <string name="social_stats_speed">Speed: %1$s</string>
+    <string name="social_stats_eta">ETA: %1$s</string>
+    <string name="social_stats_size">Size: %1$s</string>
 </resources>

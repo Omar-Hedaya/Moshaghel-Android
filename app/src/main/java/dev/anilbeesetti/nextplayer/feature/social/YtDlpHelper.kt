@@ -8,6 +8,22 @@ import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
 import java.io.File
 
+enum class AudioDownloadFormat(
+    val formatId: String,
+    val label: String,
+    val mimeType: String,
+) {
+    M4A("m4a", "M4A", "audio/mp4"),
+    MP3("mp3", "MP3", "audio/mpeg"),
+}
+
+data class DownloadProgressInfo(
+    val fraction: Float,
+    val speedLabel: String? = null,
+    val etaLabel: String? = null,
+    val sizeLabel: String? = null,
+)
+
 enum class SocialQuality(
     val formatSelector: String,
     val isAudioOnly: Boolean = false,
@@ -40,9 +56,25 @@ object YtDlpHelper {
     private val PLAYLIST_URL_REGEX = Regex(
         """(?i)([?&]list=|youtube\.com/playlist|youtube\.com/@|youtube\.com/channel/|youtube\.com/c/|facebook\.com/.*/playlists)""",
     )
+    private val SPEED_REGEX = Regex("""at\s+([0-9.]+(?:[KMG]i?B)/s)""", RegexOption.IGNORE_CASE)
+    private val ETA_REGEX = Regex("""ETA\s+([0-9:]+)""", RegexOption.IGNORE_CASE)
+    private val SIZE_REGEX = Regex("""of\s+~?([0-9.]+(?:[KMG]i?B))""", RegexOption.IGNORE_CASE)
 
     @Volatile
     private var initialized = false
+
+    fun parseProgressLine(
+        line: String?,
+        progress: Float,
+    ): DownloadProgressInfo {
+        val raw = line.orEmpty()
+        return DownloadProgressInfo(
+            fraction = if (progress >= 0f) (progress / 100f).coerceIn(0f, 1f) else 0f,
+            speedLabel = SPEED_REGEX.find(raw)?.groupValues?.getOrNull(1),
+            etaLabel = ETA_REGEX.find(raw)?.groupValues?.getOrNull(1),
+            sizeLabel = SIZE_REGEX.find(raw)?.groupValues?.getOrNull(1),
+        )
+    }
 
     fun extractFirstUrl(sharedText: String?): String? {
         if (sharedText.isNullOrBlank()) return null
@@ -109,6 +141,7 @@ object YtDlpHelper {
         outputDir: File,
         quality: SocialQuality,
         allowPlaylist: Boolean = false,
+        audioFormat: AudioDownloadFormat = AudioDownloadFormat.M4A,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         addOption("-f", quality.formatSelector)
         addOption(
@@ -116,6 +149,7 @@ object YtDlpHelper {
             if (allowPlaylist) buildPlaylistOutputTemplate(outputDir) else buildOutputTemplate(outputDir),
         )
         addOption("--restrict-filenames")
+        addOption("--continue")
         addOption("--no-update")
         addOption("--no-warnings")
         if (!allowPlaylist) {
@@ -124,7 +158,7 @@ object YtDlpHelper {
         addOption("--no-mtime")
         if (quality.isAudioOnly) {
             addOption("--extract-audio")
-            addOption("--audio-format", "m4a")
+            addOption("--audio-format", audioFormat.formatId)
         }
     }
 
@@ -231,54 +265,57 @@ object YtDlpHelper {
         url: String,
         quality: SocialQuality,
         allowPlaylist: Boolean = false,
+        audioFormat: AudioDownloadFormat = AudioDownloadFormat.M4A,
         onProgress: (Float) -> Unit,
+        onProgressInfo: (DownloadProgressInfo) -> Unit = {},
     ): Result<MoshaghelSaveResult> = runCatching {
         requireInitialized(context)
-        val workDir = File(context.cacheDir, "ytdlp_${System.currentTimeMillis()}").apply {
+        val urlHash = (url.trim().hashCode().toUInt()).toString(16)
+        val workDir = File(context.cacheDir, "ytdlp_resume_$urlHash").apply {
             mkdirs()
         }
-        try {
-            val req = buildSafeDownloadRequest(
-                url = url,
-                outputDir = workDir,
-                quality = quality,
-                allowPlaylist = allowPlaylist,
-            ).attachCookiesIfPresent(context)
-            YoutubeDL.getInstance().execute(req) { progress, _, _ ->
-                if (progress >= 0f) {
-                    onProgress((progress / 100f).coerceIn(0f, 1f))
-                }
+        val req = buildSafeDownloadRequest(
+            url = url,
+            outputDir = workDir,
+            quality = quality,
+            allowPlaylist = allowPlaylist,
+            audioFormat = audioFormat,
+        ).attachCookiesIfPresent(context)
+        YoutubeDL.getInstance().execute(req) { progress, _, line ->
+            val info = parseProgressLine(line, progress)
+            if (progress >= 0f) {
+                onProgress(info.fraction)
             }
-            val downloadedFiles = workDir.listFiles()
-                ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
-                ?.sortedBy { it.name }
-                .orEmpty()
-            if (downloadedFiles.isEmpty()) {
-                error("Download completed but output file was not found")
-            }
-
-            val targetFolder = if (quality.isAudioOnly) {
-                MoshaghelFolder.AUDIO
-            } else {
-                MoshaghelFolder.RECORDINGS
-            }
-            val mimeType = if (quality.isAudioOnly) "audio/mp4" else "video/mp4"
-            var lastSaved: MoshaghelSaveResult? = null
-            for (file in downloadedFiles) {
-                val safeName = MoshaghelStorageManager.sanitizeFileName(file.name)
-                lastSaved = MoshaghelStorageManager.writeAtomicallyWithResult(
-                    context = context,
-                    folder = targetFolder,
-                    desiredName = safeName,
-                    mimeType = mimeType,
-                ) { out ->
-                    file.inputStream().use { it.copyTo(out) }
-                }.getOrThrow()
-            }
-            lastSaved ?: error("No files saved")
-        } finally {
-            runCatching { workDir.deleteRecursively() }
+            onProgressInfo(info)
         }
+        val downloadedFiles = workDir.listFiles()
+            ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+        if (downloadedFiles.isEmpty()) {
+            error("Download completed but output file was not found")
+        }
+
+        val targetFolder = if (quality.isAudioOnly) {
+            MoshaghelFolder.AUDIO
+        } else {
+            MoshaghelFolder.RECORDINGS
+        }
+        val mimeType = if (quality.isAudioOnly) audioFormat.mimeType else "video/mp4"
+        var lastSaved: MoshaghelSaveResult? = null
+        for (file in downloadedFiles) {
+            val safeName = MoshaghelStorageManager.sanitizeFileName(file.name)
+            lastSaved = MoshaghelStorageManager.writeAtomicallyWithResult(
+                context = context,
+                folder = targetFolder,
+                desiredName = safeName,
+                mimeType = mimeType,
+            ) { out ->
+                file.inputStream().use { it.copyTo(out) }
+            }.getOrThrow()
+        }
+        runCatching { workDir.deleteRecursively() }
+        lastSaved ?: error("No files saved")
     }.recoverCatching { err ->
         throw IllegalStateException(extractConciseError(err.message), err)
     }

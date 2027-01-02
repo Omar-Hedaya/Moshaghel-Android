@@ -106,13 +106,17 @@ private fun SocialLinkScreen(
 
     var urlInput by remember { mutableStateOf(initialUrl) }
     var selectedQuality by remember { mutableStateOf(SocialQuality.Q720P) }
+    var selectedAudioFormat by remember { mutableStateOf(AudioDownloadFormat.M4A) }
     var isParsing by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var progressInfo by remember { mutableStateOf<DownloadProgressInfo?>(null) }
     var parsedMedia by remember { mutableStateOf<ParsedSocialMedia?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var dataSaverEnabled by remember { mutableStateOf(false) }
     var hasCookies by remember { mutableStateOf(YtDlpHelper.hasCookies(context)) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
+    var historyItems by remember { mutableStateOf(DownloadsHistoryStore.load(context)) }
     val isPlaylist = remember(urlInput) { YtDlpHelper.isPlaylistUrl(urlInput) }
 
     val cookiesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -190,8 +194,18 @@ private fun SocialLinkScreen(
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
-                TextButton(onClick = onClose) {
-                    Text(text = stringResource(R.string.close))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            historyItems = DownloadsHistoryStore.load(context)
+                            showHistoryDialog = true
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.social_downloads_history))
+                    }
+                    TextButton(onClick = onClose) {
+                        Text(text = stringResource(R.string.close))
+                    }
                 }
             }
 
@@ -221,6 +235,26 @@ private fun SocialLinkScreen(
                         onClick = { selectedQuality = quality },
                         label = { Text(text = label) },
                     )
+                }
+            }
+
+            if (selectedQuality == SocialQuality.AUDIO_ONLY) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.social_audio_format_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                    AudioDownloadFormat.entries.forEach { fmt ->
+                        FilterChip(
+                            selected = selectedAudioFormat == fmt,
+                            onClick = { selectedAudioFormat = fmt },
+                            label = { Text(text = fmt.label) },
+                        )
+                    }
                 }
             }
 
@@ -398,33 +432,65 @@ private fun SocialLinkScreen(
                 OutlinedButton(
                     onClick = {
                         val cleanUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
+                        val entryId = cleanUrl.hashCode().toUInt().toString(16)
                         isDownloading = true
                         downloadProgress = 0f
+                        progressInfo = null
                         errorMessage = null
+                        historyItems = DownloadsHistoryStore.upsert(
+                            context,
+                            DownloadHistoryEntry(
+                                id = entryId,
+                                title = media.title,
+                                url = cleanUrl,
+                                status = DownloadEntryStatus.DOWNLOADING,
+                            ),
+                        )
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 YtDlpHelper.downloadToMoshaghel(
                                     context = context,
                                     url = cleanUrl,
                                     quality = selectedQuality,
+                                    audioFormat = selectedAudioFormat,
                                     onProgress = { downloadProgress = it },
+                                    onProgressInfo = { progressInfo = it },
                                 )
                             }
                             isDownloading = false
                             result.onSuccess { saved ->
+                                val savedPath = MoshaghelStorageManager.displaySavedPath(
+                                    saved.folder,
+                                    saved.fileName,
+                                )
+                                historyItems = DownloadsHistoryStore.upsert(
+                                    context,
+                                    DownloadHistoryEntry(
+                                        id = entryId,
+                                        title = media.title,
+                                        url = cleanUrl,
+                                        filePath = savedPath,
+                                        status = DownloadEntryStatus.COMPLETED,
+                                    ),
+                                )
                                 Toast.makeText(
                                     context,
-                                    context.getString(
-                                        R.string.storage_saved_to,
-                                        MoshaghelStorageManager.displaySavedPath(
-                                            saved.folder,
-                                            saved.fileName,
-                                        ),
-                                    ),
+                                    context.getString(R.string.storage_saved_to, savedPath),
                                     Toast.LENGTH_LONG,
                                 ).show()
                             }.onFailure { err ->
-                                errorMessage = err.message ?: context.getString(R.string.social_download_failed)
+                                val msg = err.message ?: context.getString(R.string.social_download_failed)
+                                errorMessage = msg
+                                historyItems = DownloadsHistoryStore.upsert(
+                                    context,
+                                    DownloadHistoryEntry(
+                                        id = entryId,
+                                        title = media.title,
+                                        url = cleanUrl,
+                                        status = DownloadEntryStatus.FAILED,
+                                        errorMessage = msg,
+                                    ),
+                                )
                             }
                         }
                     },
@@ -439,13 +505,99 @@ private fun SocialLinkScreen(
                         progress = { downloadProgress },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    val statsParts = buildList {
+                        add("\u200E${(downloadProgress * 100).toInt()}%\u200E")
+                        progressInfo?.speedLabel?.let {
+                            add(context.getString(R.string.social_stats_speed, it))
+                        }
+                        progressInfo?.etaLabel?.let {
+                            add(context.getString(R.string.social_stats_eta, it))
+                        }
+                        progressInfo?.sizeLabel?.let {
+                            add(context.getString(R.string.social_stats_size, it))
+                        }
+                    }
                     Text(
-                        text = "\u200E${(downloadProgress * 100).toInt()}%\u200E",
+                        text = statsParts.joinToString(" • "),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White,
                     )
                 }
             }
         }
+    }
+
+    if (showHistoryDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showHistoryDialog = false },
+            title = { Text(text = stringResource(R.string.social_downloads_history)) },
+            text = {
+                if (historyItems.isEmpty()) {
+                    Text(text = stringResource(R.string.social_downloads_empty))
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        historyItems.take(10).forEach { entry ->
+                            androidx.compose.material3.Surface(
+                                color = Color(0xFF121212),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = entry.title.ifBlank { entry.url },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val statusLabel = when (entry.status) {
+                                        DownloadEntryStatus.COMPLETED -> stringResource(R.string.social_status_completed)
+                                        DownloadEntryStatus.FAILED -> stringResource(R.string.social_status_failed)
+                                        DownloadEntryStatus.DOWNLOADING -> stringResource(R.string.social_status_downloading)
+                                    }
+                                    Text(
+                                        text = listOfNotNull(statusLabel, entry.filePath).joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF9AA0A6),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (entry.status == DownloadEntryStatus.FAILED && entry.url.isNotBlank()) {
+                                            TextButton(
+                                                onClick = {
+                                                    urlInput = entry.url
+                                                    showHistoryDialog = false
+                                                    triggerParse(entry.url)
+                                                },
+                                            ) {
+                                                Text(text = stringResource(R.string.social_retry_download))
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                historyItems = DownloadsHistoryStore.remove(context, entry.id)
+                                            },
+                                        ) {
+                                            Text(text = stringResource(R.string.delete))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHistoryDialog = false }) {
+                    Text(text = stringResource(R.string.close))
+                }
+            },
+        )
     }
 }
