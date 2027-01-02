@@ -148,6 +148,9 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalPermissionsApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen().setKeepOnScreenCondition {
+            viewModel.state.value is MainActivityUiState.Loading
+        }
         super.onCreate(savedInstanceState)
         if (intent.action == ACTION_EXPAND_PLAYBACK) PlayerActivity.prepareForExpandedControls()
         if (savedInstanceState == null) {
@@ -163,10 +166,6 @@ class MainActivity : AppCompatActivity() {
             }
         systemService.initialize(activity = this@MainActivity)
         mediaOperationsService.initialize(activity = this@MainActivity)
-
-        installSplashScreen().setKeepOnScreenCondition {
-            viewModel.state.value is MainActivityUiState.Loading
-        }
 
         darkSystemBars = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES

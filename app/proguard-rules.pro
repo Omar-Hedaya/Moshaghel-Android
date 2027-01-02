@@ -74,4 +74,14 @@
 
 # ML Kit On-Device Translation (optional runtime model download)
 -keep class com.google.mlkit.nl.translate.** { *; }
--dontwarn com.google.mlkit.nl.translate.**
+-keep class com.google.mlkit.common.** { *; }
+-keep class com.google.android.gms.tasks.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
+
+# TinyASR WebView/WASM JavaScript bridge
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class dev.anilbeesetti.nextplayer.feature.player.moshaghel.TinyAsrWebViewRunner { *; }
+-keep class dev.anilbeesetti.nextplayer.feature.player.moshaghel.TinyAsrWebViewRunner$** { *; }

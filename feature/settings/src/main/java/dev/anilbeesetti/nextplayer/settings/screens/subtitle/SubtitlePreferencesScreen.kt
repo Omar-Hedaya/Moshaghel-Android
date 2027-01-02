@@ -168,11 +168,13 @@ private fun SubtitlePreferencesScreenContent(
                 )
                 var cachedSttMb by remember {
                     mutableStateOf(
-                        java.io.File(context.filesDir, "tinyasr_models")
-                            .listFiles()
-                            ?.sumOf { if (it.isFile) it.length() else 0L }
-                            ?.let { (it / (1024.0 * 1024.0)).toInt() }
-                            ?: 0,
+                        runCatching {
+                            java.io.File(context.filesDir, "tinyasr_models")
+                                .listFiles()
+                                ?.sumOf { if (it.isFile) it.length() else 0L }
+                                ?.let { (it / (1024.0 * 1024.0)).toInt() }
+                                ?: 0
+                        }.getOrDefault(0),
                     )
                 }
                 ClickablePreferenceItem(
@@ -181,9 +183,11 @@ private fun SubtitlePreferencesScreenContent(
                     icon = NextIcons.History,
                     enabled = cachedSttMb > 0,
                     onClick = {
-                        val dir = java.io.File(context.filesDir, "tinyasr_models")
-                        if (dir.exists()) {
-                            dir.listFiles()?.forEach { runCatching { it.delete() } }
+                        runCatching {
+                            val dir = java.io.File(context.filesDir, "tinyasr_models")
+                            if (dir.exists()) {
+                                dir.listFiles()?.forEach { runCatching { it.delete() } }
+                            }
                         }
                         cachedSttMb = 0
                         android.widget.Toast.makeText(

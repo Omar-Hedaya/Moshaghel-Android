@@ -232,20 +232,22 @@ object ArabicSubtitleFallback {
             return@withContext Result.failure(IllegalArgumentException("No valid SRT cues found"))
         }
 
-        val options = TranslatorOptions.Builder()
-            .setSourceLanguage(TranslateLanguage.ENGLISH)
-            .setTargetLanguage(TranslateLanguage.ARABIC)
-            .build()
-        val translator = Translation.getClient(options)
+        var translator: com.google.mlkit.nl.translate.Translator? = null
         try {
+            val options = TranslatorOptions.Builder()
+                .setSourceLanguage(TranslateLanguage.ENGLISH)
+                .setTargetLanguage(TranslateLanguage.ARABIC)
+                .build()
+            val client = Translation.getClient(options)
+            translator = client
             val conditionsBuilder = DownloadConditions.Builder()
             if (wifiOnly) conditionsBuilder.requireWifi()
-            translator.downloadModelIfNeeded(conditionsBuilder.build()).awaitTask()
+            client.downloadModelIfNeeded(conditionsBuilder.build()).awaitTask()
 
             val translated = mutableListOf<SrtCueBlock>()
             cues.forEachIndexed { index, cue ->
                 val arText = runCatching {
-                    translator.translate(cue.text).awaitTask()
+                    client.translate(cue.text).awaitTask()
                 }.getOrDefault(cue.text)
                 translated.add(cue.copy(text = arText))
                 onProgress(index + 1, cues.size)
@@ -264,7 +266,7 @@ object ArabicSubtitleFallback {
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
-            runCatching { translator.close() }
+            runCatching { translator?.close() }
         }
     }
 

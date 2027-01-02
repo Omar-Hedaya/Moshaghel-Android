@@ -35,7 +35,7 @@ class NextPlayerApplication :
 
     override fun onCreate() {
         super.onCreate()
-        ensureDefaultArabicLocale()
+        runCatching { ensureDefaultArabicLocale() }
         startKoin<NextPlayerApplication> {
             allowOverride(override = false)
             androidContext(androidContext = this@NextPlayerApplication)
@@ -54,8 +54,10 @@ class NextPlayerApplication :
             }
         }
         applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper
-                .ensureInitialized(this@NextPlayerApplication)
+            runCatching {
+                dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper
+                    .ensureInitialized(this@NextPlayerApplication)
+            }
         }
     }
 
