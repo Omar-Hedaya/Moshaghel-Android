@@ -186,6 +186,20 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                         ) {
                             Text(text = stringResource(R.string.social_link_title))
                         }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val intent = android.content.Intent().apply {
+                                    setClassName(
+                                        netContext.packageName,
+                                        "dev.anilbeesetti.nextplayer.feature.archive.ArchiveBrowserActivity",
+                                    )
+                                }
+                                runCatching { netContext.startActivity(intent) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(text = stringResource(R.string.archive_browser_title))
+                        }
                         if (recentStreams.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.recent_streams_title),

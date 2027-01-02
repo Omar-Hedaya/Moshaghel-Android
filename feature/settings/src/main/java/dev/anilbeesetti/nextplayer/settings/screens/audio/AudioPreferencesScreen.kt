@@ -169,6 +169,49 @@ private fun AudioPreferencesScreenContent(
                         },
                         isLastItem = true,
                     )
+                    val btDeviceKey = remember {
+                        dev.anilbeesetti.nextplayer.core.common.BluetoothAudioDelayStore
+                            .detectActiveBluetoothDeviceKey(passthroughContext)
+                            ?: dev.anilbeesetti.nextplayer.core.common.BluetoothAudioDelayStore.DEFAULT_DEVICE_KEY
+                    }
+                    var btDelayMs by remember {
+                        androidx.compose.runtime.mutableIntStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.BluetoothAudioDelayStore
+                                .loadDelayMs(passthroughContext, btDeviceKey),
+                        )
+                    }
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            text = "${stringResource(id = R.string.bt_audio_delay_title)}: \u200E${btDelayMs}ms\u200E",
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        )
+                        androidx.compose.material3.Text(
+                            text = btDeviceKey,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
+                        androidx.compose.material3.Slider(
+                            value = btDelayMs.toFloat(),
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 10f).toInt() * 10).coerceIn(-500, 500)
+                                btDelayMs = snapped
+                                dev.anilbeesetti.nextplayer.core.common.BluetoothAudioDelayStore
+                                    .saveDelayMs(passthroughContext, btDeviceKey, snapped)
+                            },
+                            valueRange = -500f..500f,
+                        )
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                btDelayMs = 0
+                                dev.anilbeesetti.nextplayer.core.common.BluetoothAudioDelayStore
+                                    .resetDelay(passthroughContext, btDeviceKey)
+                            },
+                        ) {
+                            androidx.compose.material3.Text(text = stringResource(id = R.string.reset))
+                        }
+                    }
                 }
             }
         }

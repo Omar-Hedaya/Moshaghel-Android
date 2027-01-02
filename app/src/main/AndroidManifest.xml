@@ -73,6 +73,11 @@
         </activity>
 
         <activity
+            android:name=".feature.archive.ArchiveBrowserActivity"
+            android:exported="false"
+            android:theme="@style/Theme.NextPlayer.Splash" />
+
+        <activity
             android:name=".feature.capture.CapturePermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"

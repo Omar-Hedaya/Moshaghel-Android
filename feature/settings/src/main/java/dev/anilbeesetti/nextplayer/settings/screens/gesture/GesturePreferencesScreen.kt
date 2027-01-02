@@ -282,6 +282,65 @@ private fun GesturePreferencesScreenContent(
                             }
                         }
                     }
+                    var remap by remember {
+                        androidx.compose.runtime.mutableStateOf(
+                            dev.anilbeesetti.nextplayer.core.common.GestureRemapStore.load(context),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.gesture_remap_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val actionOptions = listOf(
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.BRIGHTNESS to R.string.osd_brightness,
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.VOLUME to R.string.osd_volume,
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.SEEK to R.string.osd_seek_time,
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.PLAYBACK_SPEED to R.string.playback_speed,
+                            dev.anilbeesetti.nextplayer.core.common.GestureAction.DISABLED to R.string.gesture_action_disabled,
+                        )
+                        Text(
+                            text = stringResource(id = R.string.gesture_slot_left_vertical),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            actionOptions.forEach { (action, labelRes) ->
+                                FilterChip(
+                                    selected = remap.leftVertical == action,
+                                    onClick = {
+                                        val next = remap.copy(leftVertical = action)
+                                        remap = next
+                                        dev.anilbeesetti.nextplayer.core.common.GestureRemapStore.save(context, next)
+                                    },
+                                    label = { Text(text = stringResource(labelRes)) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(id = R.string.gesture_slot_right_vertical),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            actionOptions.forEach { (action, labelRes) ->
+                                FilterChip(
+                                    selected = remap.rightVertical == action,
+                                    onClick = {
+                                        val next = remap.copy(rightVertical = action)
+                                        remap = next
+                                        dev.anilbeesetti.nextplayer.core.common.GestureRemapStore.save(context, next)
+                                    },
+                                    label = { Text(text = stringResource(labelRes)) },
+                                )
+                            }
+                        }
+                    }
                 }
                 PreferenceSwitchWithDivider(
                     title = stringResource(id = R.string.double_tap),

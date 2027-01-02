@@ -1084,4 +1084,13 @@
     <string name="osd_seek_time">Seek time</string>
     <string name="osd_opacity">Opacity</string>
     <string name="osd_size">Size</string>
+    <string name="archive_browser_title">Browse Archive (ZIP)</string>
+    <string name="archive_pick_zip">Choose ZIP archive</string>
+    <string name="archive_unsupported_format">Only standard ZIP archives are supported; encrypted RAR/7z files require external extraction.</string>
+    <string name="archive_empty_media">No playable media files found inside this ZIP.</string>
+    <string name="gesture_remap_title">Custom Gesture Remapping</string>
+    <string name="gesture_slot_left_vertical">Left vertical swipe</string>
+    <string name="gesture_slot_right_vertical">Right vertical swipe</string>
+    <string name="gesture_action_disabled">Disabled</string>
+    <string name="bt_audio_delay_title">Bluetooth audio delay</string>
 </resources>

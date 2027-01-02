@@ -1105,4 +1105,13 @@
     <string name="osd_seek_time">وقت التقديم</string>
     <string name="osd_opacity">الشفافية</string>
     <string name="osd_size">الحجم</string>
+    <string name="archive_browser_title">تصفح أرشيف (ZIP)</string>
+    <string name="archive_pick_zip">اختر ملف ZIP</string>
+    <string name="archive_unsupported_format">يدعم المشغّل ملفات ZIP فقط حاليًا؛ ملفات RAR/7z المشفّرة تحتاج فك ضغط خارجي.</string>
+    <string name="archive_empty_media">لا توجد ملفات وسائط قابلة للتشغيل داخل هذا الأرشيف.</string>
+    <string name="gesture_remap_title">تخصيص الإيماءات</string>
+    <string name="gesture_slot_left_vertical">السحب الرأسي (يسار)</string>
+    <string name="gesture_slot_right_vertical">السحب الرأسي (يمين)</string>
+    <string name="gesture_action_disabled">معطّل</string>
+    <string name="bt_audio_delay_title">تعويض تأخير صوت البلوتوث</string>
 </resources>
