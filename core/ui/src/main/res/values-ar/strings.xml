@@ -1171,4 +1171,9 @@
     <string name="subtitle_generate_arabic_pill">توليد ترجمة عربي</string>
     <string name="subtitle_translate_done">تم حفظ الترجمة المترجمة في Download/Moshaghel/Subtitles</string>
     <string name="subtitle_translate_failed">تعذّرت ترجمة ملف الترجمة</string>
+    <string name="tinyasr_first_use_notice">التفريغ الصوتي يتم محلياً على جهازك وقد يخطئ في المصطلحات الإنجليزية</string>
+    <string name="tinyasr_model_info">حزمة TinyASR العربية (~%1$d ميجابايت، تُحمَّل مرة واحدة عند الطلب)</string>
+    <string name="tinyasr_clear_model_title">مسح موديل التفريغ الصوتي</string>
+    <string name="tinyasr_clear_model_desc">حجم الموديل المحفوظ حالياً: %1$d ميجابايت</string>
+    <string name="tinyasr_model_cleared">تم مسح موديل التفريغ الصوتي</string>
 </resources>

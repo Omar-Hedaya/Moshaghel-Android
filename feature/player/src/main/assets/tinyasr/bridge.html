@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>Moshaghel TinyASR Bridge</title>
+</head>
+<body>
+<script>
+(() => {
+  let wasmExports = null;
+  let modelPtr = 0;
+  let filePtr = 0;
+  let modelChunks = [];
+  let vadChunks = [];
+  let cancelled = false;
+  let totalSamples = 0;
+  let pushedSamples = 0;
+
+  function memU8() {
+    return new Uint8Array(wasmExports.memory.buffer);
+  }
+
+  function readCStr(ptr) {
+    if (!ptr) return "";
+    const m = memU8();
+    let end = ptr;
+    while (end < m.length && m[end] !== 0) end++;
+    return new TextDecoder().decode(m.subarray(ptr, end));
+  }
+
+  function putBytes(bytes) {
+    const p = wasmExports.tinyasr_alloc(bytes.length);
+    memU8().set(bytes, p);
+    return [p, bytes.length];
+  }
+
+  function freeBytes(pair) {
+    if (pair && pair[0]) wasmExports.tinyasr_dealloc(pair[0], pair[1]);
+  }
+
+  function putCStr(s) {
+    const enc = new TextEncoder().encode(s + "\0");
+    return putBytes(enc);
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function concatChunks(chunks) {
+    let len = 0;
+    for (const c of chunks) len += c.length;
+    const out = new Uint8Array(len);
+    let off = 0;
+    for (const c of chunks) {
+      out.set(c, off);
+      off += c.length;
+    }
+    return out;
+  }
+
+  function reportError(msg) {
+    if (window.MoshaghelAsr && window.MoshaghelAsr.onError) {
+      window.MoshaghelAsr.onError(String(msg || "TinyASR error"));
+    }
+  }
+
+  function drainResults() {
+    if (!filePtr || !wasmExports) return;
+    let r;
+    while ((r = wasmExports.tinyasr_file_next(filePtr))) {
+      if (cancelled) return;
+      const json = readCStr(r);
+      if (json && window.MoshaghelAsr && window.MoshaghelAsr.onWords) {
+        window.MoshaghelAsr.onWords(json);
+      }
+      if (totalSamples > 0 && window.MoshaghelAsr && window.MoshaghelAsr.onProgress) {
+        const totalSec = totalSamples / 16000.0;
+        const pos = wasmExports.tinyasr_file_position(filePtr);
+        const frac = totalSec > 0 ? Math.max(0, Math.min(1, pos / totalSec)) : 1;
+        window.MoshaghelAsr.onProgress(frac);
+      }
+    }
+  }
+
+  window.tinyAsrInit = async () => {
+    try {
+      cancelled = false;
+      modelChunks = [];
+      vadChunks = [];
+      const res = await fetch("tinyasr.wasm");
+      if (!res.ok) throw new Error("Failed to load tinyasr.wasm: " + res.status);
+      const buf = await res.arrayBuffer();
+      const mod = await WebAssembly.compile(buf);
+      const inst = await WebAssembly.instantiate(mod, {
+        env: { now: () => performance.now() / 1000 }
+      });
+      wasmExports = inst.exports;
+      if (window.MoshaghelAsr && window.MoshaghelAsr.onReady) {
+        window.MoshaghelAsr.onReady();
+      }
+    } catch (e) {
+      reportError(e && e.message ? e.message : e);
+    }
+  };
+
+  window.tinyAsrAppendModelChunk = (b64) => {
+    try {
+      modelChunks.push(b64ToBytes(b64));
+    } catch (e) {
+      reportError("model chunk: " + e);
+    }
+  };
+
+  window.tinyAsrAppendVadChunk = (b64) => {
+    try {
+      vadChunks.push(b64ToBytes(b64));
+    } catch (e) {
+      reportError("vad chunk: " + e);
+    }
+  };
+
+  window.tinyAsrStartSession = (expectedTotalSamples) => {
+    try {
+      if (cancelled) return;
+      totalSamples = expectedTotalSamples || 0;
+      pushedSamples = 0;
+
+      const modelBytes = concatChunks(modelChunks);
+      modelChunks = [];
+      const vadBytes = concatChunks(vadChunks);
+      vadChunks = [];
+
+      const mPair = putBytes(modelBytes);
+      const vPair = putBytes(vadBytes);
+      const errPtr = wasmExports.tinyasr_alloc(256);
+      modelPtr = wasmExports.tinyasr_load(mPair[0], mPair[1], vPair[0], vPair[1], errPtr, 256);
+      freeBytes(mPair);
+      freeBytes(vPair);
+      const loadErr = readCStr(errPtr);
+      wasmExports.tinyasr_dealloc(errPtr, 256);
+      if (!modelPtr) throw new Error(loadErr || "tinyasr_load failed");
+
+      const langPair = putCStr("ar");
+      const fErr = wasmExports.tinyasr_alloc(512);
+      filePtr = wasmExports.tinyasr_file_new(modelPtr, langPair[0], 4, fErr, 512);
+      freeBytes(langPair);
+      const fileErr = readCStr(fErr);
+      wasmExports.tinyasr_dealloc(fErr, 512);
+      if (!filePtr) throw new Error(fileErr || "tinyasr_file_new failed");
+
+      if (window.MoshaghelAsr && window.MoshaghelAsr.onSessionStarted) {
+        window.MoshaghelAsr.onSessionStarted();
+      }
+    } catch (e) {
+      reportError(e && e.message ? e.message : e);
+    }
+  };
+
+  window.tinyAsrPushPcmChunk = (b64Float32) => {
+    try {
+      if (cancelled || !filePtr || !wasmExports) return;
+      const raw = b64ToBytes(b64Float32);
+      const f32 = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
+      const ptr = wasmExports.tinyasr_alloc(f32.length * 4);
+      new Float32Array(wasmExports.memory.buffer, ptr, f32.length).set(f32);
+      try {
+        wasmExports.tinyasr_file_push(filePtr, ptr, f32.length);
+      } finally {
+        wasmExports.tinyasr_dealloc(ptr, f32.length * 4);
+      }
+      pushedSamples += f32.length;
+      drainResults();
+      if (window.MoshaghelAsr && window.MoshaghelAsr.onChunkDone) {
+        const rough = totalSamples > 0 ? Math.min(0.99, pushedSamples / totalSamples) : 0;
+        window.MoshaghelAsr.onChunkDone(rough);
+      }
+    } catch (e) {
+      reportError(e && e.message ? e.message : e);
+    }
+  };
+
+  window.tinyAsrFinish = () => {
+    try {
+      if (cancelled || !filePtr || !wasmExports) return;
+      wasmExports.tinyasr_file_finish(filePtr);
+      drainResults();
+      wasmExports.tinyasr_file_free(filePtr);
+      filePtr = 0;
+      if (window.MoshaghelAsr && window.MoshaghelAsr.onFinished) {
+        window.MoshaghelAsr.onFinished();
+      }
+    } catch (e) {
+      reportError(e && e.message ? e.message : e);
+    }
+  };
+
+  window.tinyAsrCancel = () => {
+    cancelled = true;
+    try {
+      if (filePtr && wasmExports) {
+        wasmExports.tinyasr_file_free(filePtr);
+        filePtr = 0;
+      }
+    } catch (_) {}
+    modelChunks = [];
+    vadChunks = [];
+  };
+})();
+</script>
+</body>
+</html>

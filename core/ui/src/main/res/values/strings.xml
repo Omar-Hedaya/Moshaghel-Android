@@ -1150,4 +1150,9 @@
     <string name="subtitle_generate_arabic_pill">Generate Arabic subtitle</string>
     <string name="subtitle_translate_done">Translated subtitle saved to Download/Moshaghel/Subtitles</string>
     <string name="subtitle_translate_failed">Unable to translate subtitle</string>
+    <string name="tinyasr_first_use_notice">Speech recognition runs locally on your device and may make mistakes with English terms</string>
+    <string name="tinyasr_model_info">TinyASR Arabic pack (~%1$d MB, downloaded once on demand)</string>
+    <string name="tinyasr_clear_model_title">Clear speech-to-text model</string>
+    <string name="tinyasr_clear_model_desc">Cached Arabic model size: %1$d MB</string>
+    <string name="tinyasr_model_cleared">Speech-to-text model cleared</string>
 </resources>

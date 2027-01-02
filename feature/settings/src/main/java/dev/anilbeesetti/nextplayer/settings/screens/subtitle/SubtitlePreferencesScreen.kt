@@ -165,6 +165,33 @@ private fun SubtitlePreferencesScreenContent(
                         dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
                             .setAutoTranslateSubtitlesEnabled(context, next)
                     },
+                )
+                var cachedSttMb by remember {
+                    mutableStateOf(
+                        java.io.File(context.filesDir, "tinyasr_models")
+                            .listFiles()
+                            ?.sumOf { if (it.isFile) it.length() else 0L }
+                            ?.let { (it / (1024.0 * 1024.0)).toInt() }
+                            ?: 0,
+                    )
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.tinyasr_clear_model_title),
+                    description = stringResource(id = R.string.tinyasr_clear_model_desc, cachedSttMb),
+                    icon = NextIcons.History,
+                    enabled = cachedSttMb > 0,
+                    onClick = {
+                        val dir = java.io.File(context.filesDir, "tinyasr_models")
+                        if (dir.exists()) {
+                            dir.listFiles()?.forEach { runCatching { it.delete() } }
+                        }
+                        cachedSttMb = 0
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.tinyasr_model_cleared),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     isLastItem = true,
                 )
             }

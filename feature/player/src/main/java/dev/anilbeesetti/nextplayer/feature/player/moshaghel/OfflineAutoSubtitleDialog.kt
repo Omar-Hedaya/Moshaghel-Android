@@ -44,94 +44,71 @@ fun OfflineAutoSubtitleDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mediaUri = mediaTools.currentMediaUri
-    val mediaKey = mediaUri?.toString()
+    val rawTitle = player.currentMediaItem?.mediaMetadata?.title?.toString()
+        ?.takeIf { it.isNotBlank() }
+        ?: mediaUri?.lastPathSegment?.substringBeforeLast('.')
+        ?: "video"
     val abPoints = mediaTools.abLoopPoints
     val hasAbRange = abPoints.isActive
 
-    var selectedProfile by remember { mutableStateOf(AsrModelProfile.TINY_FAST) }
     var useAbRange by remember(hasAbRange) { mutableStateOf(hasAbRange) }
-    var downloadState by remember(selectedProfile) {
-        val ready = OfflineAsrModelManager.isModelReady(
-            context = context,
-            profile = selectedProfile,
-        )
-        mutableStateOf(
-            if (ready) ModelDownloadState.Ready else ModelDownloadState.Idle,
-        )
-    }
+    var modelReady by remember { mutableStateOf(TinyAsrModelManager.isReady(context)) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
     var isWorking by remember { mutableStateOf(false) }
     var stageText by remember { mutableStateOf<String?>(null) }
     var stageProgress by remember { mutableFloatStateOf(0f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
+    val showFirstUseNotice = remember { !TinyAsrModelManager.hasShownNotice(context) }
+    val existingCachedFile = remember(rawTitle) {
+        ArabicSubtitleFallback.findCachedArabicTranslation(
+            context = context,
+            videoBaseName = rawTitle,
+        )
+    }
+
     val rangeStartMs = if (useAbRange && hasAbRange) abPoints.pointAMs else null
     val rangeEndMs = if (useAbRange && hasAbRange) abPoints.pointBMs else null
-    val hasCached = if (mediaKey != null) {
-        AutoSubtitleCache.hasCachedSubtitle(
-            context = context,
-            mediaKey = mediaKey,
-            rangeStartMs = rangeStartMs,
-            rangeEndMs = rangeEndMs,
-        )
-    } else {
-        false
-    }
-    val engineAvailable = remember { OnDeviceWhisperBridge.isAvailable }
+
     val subtitleLabel = stringResource(R.string.auto_subtitle_track_label)
     val extractingLabel = stringResource(R.string.auto_subtitle_extracting)
     val transcribingLabel = stringResource(R.string.auto_subtitle_transcribing)
-    val engineMissingText = stringResource(R.string.auto_subtitle_engine_missing)
     val attachedToast = stringResource(R.string.auto_subtitle_attached)
     val modelReadyToast = stringResource(R.string.auto_subtitle_model_ready)
     val modelFailedText = stringResource(R.string.auto_subtitle_model_failed)
     val noMediaText = stringResource(R.string.auto_subtitle_no_media)
 
     fun launchGeneration(forceRegenerate: Boolean) {
-        if (mediaUri == null || mediaKey == null) {
+        if (mediaUri == null) {
             errorMessage = noMediaText
             return
         }
         errorMessage = null
 
-        if (!forceRegenerate && hasCached) {
-            val cachedFile = AutoSubtitleCache.cacheFile(
-                context = context,
-                mediaKey = mediaKey,
-                rangeStartMs = rangeStartMs,
-                rangeEndMs = rangeEndMs,
-            )
+        if (!forceRegenerate && existingCachedFile != null) {
             AutoSubtitleCache.attachSrtToPlayer(
                 player = player,
-                srtFile = cachedFile,
+                srtFile = existingCachedFile,
                 label = subtitleLabel,
             )
-            Toast.makeText(
-                context,
-                attachedToast,
-                Toast.LENGTH_SHORT,
-            ).show()
+            Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
             onDismiss()
             return
         }
 
-        if (!engineAvailable) {
-            errorMessage = engineMissingText
-            return
-        }
-
-        if (!OfflineAsrModelManager.isModelReady(
-                context = context,
-                profile = selectedProfile,
-            )
-        ) {
+        if (!TinyAsrModelManager.isReady(context)) {
+            modelReady = false
             errorMessage = modelFailedText
             return
         }
 
+        TinyAsrModelManager.markNoticeShown(context)
         isWorking = true
         stageProgress = 0f
         stageText = extractingLabel
+
         activeJob = scope.launch {
             var wavFile: java.io.File? = null
             try {
@@ -141,57 +118,35 @@ fun OfflineAutoSubtitleDialog(
                     rangeStartMs = rangeStartMs,
                     rangeEndMs = rangeEndMs,
                     onProgress = { progress ->
-                        stageProgress = progress * 0.4f
+                        stageProgress = progress * 0.35f
                     },
                 )
                 wavFile = extractResult.getOrThrow()
 
                 stageText = transcribingLabel
-                val modelFile = OfflineAsrModelManager.modelFile(
+                val srtFile = TinyAsrWebViewRunner.transcribeWavToArabicSrt(
                     context = context,
-                    profile = selectedProfile,
-                )
-                val asrResult = OnDeviceWhisperBridge.transcribe(
                     wavFile = wavFile,
-                    modelFile = modelFile,
-                    language = null,
-                    onProgress = { progress ->
-                        stageProgress = 0.4f + progress * 0.6f
-                    },
-                )
-                val cues = asrResult.getOrThrow()
-                val srtFile = AutoSubtitleCache.saveCues(
-                    context = context,
-                    mediaKey = mediaKey,
-                    rangeStartMs = rangeStartMs,
-                    rangeEndMs = rangeEndMs,
-                    cues = cues,
+                    videoBaseName = rawTitle,
                     normalizeRtl = mediaTools.normalizeArabicSubtitles,
-                    offsetMs = rangeStartMs ?: 0L,
-                )
+                    onProgress = { progress ->
+                        stageProgress = 0.35f + progress * 0.65f
+                    },
+                ).getOrThrow()
+
                 AutoSubtitleCache.attachSrtToPlayer(
                     player = player,
                     srtFile = srtFile,
                     label = subtitleLabel,
                 )
-                Toast.makeText(
-                    context,
-                    attachedToast,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast.makeText(context, attachedToast, Toast.LENGTH_SHORT).show()
                 onDismiss()
             } catch (_: CancellationException) {
                 stageText = null
             } catch (t: Throwable) {
-                errorMessage = if (t is AsrUnavailableException &&
-                    t.reason == AsrUnavailableReason.NATIVE_ENGINE_MISSING
-                ) {
-                    engineMissingText
-                } else {
-                    t.message ?: modelFailedText
-                }
+                errorMessage = t.message ?: modelFailedText
             } finally {
-                wavFile?.delete()
+                wavFile?.let { runCatching { it.delete() } }
                 isWorking = false
                 stageText = null
                 activeJob = null
@@ -201,7 +156,7 @@ fun OfflineAutoSubtitleDialog(
 
     AlertDialog(
         onDismissRequest = {
-            if (!isWorking && downloadState !is ModelDownloadState.Downloading) {
+            if (!isWorking && !isDownloading) {
                 onDismiss()
             }
         },
@@ -215,13 +170,13 @@ fun OfflineAutoSubtitleDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (!engineAvailable) {
+                if (showFirstUseNotice) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Text(
-                            text = engineMissingText,
+                            text = stringResource(R.string.tinyasr_first_use_notice),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(12.dp),
@@ -269,74 +224,30 @@ fun OfflineAutoSubtitleDialog(
                 }
 
                 Text(
-                    text = stringResource(R.string.auto_subtitle_model_profile),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(
+                        R.string.tinyasr_model_info,
+                        TinyAsrModelManager.APPROX_DOWNLOAD_MB,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                AsrModelProfile.entries.forEach { profile ->
-                    val labelRes = if (profile == AsrModelProfile.TINY_FAST) {
-                        R.string.auto_subtitle_model_fast
-                    } else {
-                        R.string.auto_subtitle_model_accurate
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = selectedProfile == profile,
-                            onClick = {
-                                if (!isWorking &&
-                                    downloadState !is ModelDownloadState.Downloading
-                                ) {
-                                    selectedProfile = profile
-                                    errorMessage = null
-                                }
-                            },
-                            enabled = !isWorking,
-                        )
-                        Text(
-                            text = stringResource(
-                                labelRes,
-                                profile.sizeLabel,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
 
-                when (val state = downloadState) {
-                    is ModelDownloadState.Downloading -> {
+                when {
+                    isDownloading -> {
                         Text(
                             text = stringResource(
                                 R.string.auto_subtitle_downloading,
-                                (state.progress * 100).toInt(),
+                                (downloadProgress * 100).toInt(),
                             ),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         LinearProgressIndicator(
-                            progress = { state.progress },
+                            progress = { downloadProgress },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextButton(
-                            onClick = {
-                                activeJob?.cancel()
-                                activeJob = null
-                                downloadState = ModelDownloadState.Idle
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.cancel))
-                        }
                     }
 
-                    ModelDownloadState.Verifying -> {
-                        Text(
-                            text = stringResource(R.string.auto_subtitle_verifying),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-
-                    ModelDownloadState.Ready -> {
+                    modelReady -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -350,11 +261,8 @@ fun OfflineAutoSubtitleDialog(
                             TextButton(
                                 enabled = !isWorking,
                                 onClick = {
-                                    OfflineAsrModelManager.deleteModel(
-                                        context = context,
-                                        profile = selectedProfile,
-                                    )
-                                    downloadState = ModelDownloadState.Idle
+                                    TinyAsrModelManager.clearModels(context)
+                                    modelReady = false
                                 },
                             ) {
                                 Text(text = stringResource(R.string.delete))
@@ -362,52 +270,34 @@ fun OfflineAutoSubtitleDialog(
                         }
                     }
 
-                    is ModelDownloadState.Error -> {
-                        Text(
-                            text = state.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        FilledTonalButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                errorMessage = null
-                                activeJob = scope.launch {
-                                    OfflineAsrModelManager.downloadAndVerify(
-                                        context = context,
-                                        profile = selectedProfile,
-                                        onState = { downloadState = it },
-                                    ).onSuccess {
-                                        Toast.makeText(
-                                            context,
-                                            modelReadyToast,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    }
-                                }
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.retry))
-                        }
-                    }
-
-                    ModelDownloadState.Idle -> {
+                    else -> {
                         FilledTonalButton(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isWorking,
                             onClick = {
                                 errorMessage = null
+                                isDownloading = true
+                                downloadProgress = 0f
                                 activeJob = scope.launch {
-                                    OfflineAsrModelManager.downloadAndVerify(
-                                        context = context,
-                                        profile = selectedProfile,
-                                        onState = { downloadState = it },
-                                    ).onSuccess {
-                                        Toast.makeText(
-                                            context,
-                                            modelReadyToast,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                    try {
+                                        TinyAsrModelManager.downloadArabicPack(
+                                            context = context,
+                                            onProgress = { downloadProgress = it },
+                                        ).onSuccess {
+                                            modelReady = true
+                                            Toast.makeText(
+                                                context,
+                                                modelReadyToast,
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }.onFailure { err ->
+                                            errorMessage = err.message ?: modelFailedText
+                                        }
+                                    } catch (_: CancellationException) {
+                                        // User cancelled cleanly
+                                    } finally {
+                                        isDownloading = false
+                                        activeJob = null
                                     }
                                 }
                             },
@@ -415,7 +305,7 @@ fun OfflineAutoSubtitleDialog(
                             Text(
                                 text = stringResource(
                                     R.string.auto_subtitle_download_model,
-                                    selectedProfile.sizeLabel,
+                                    "${TinyAsrModelManager.APPROX_DOWNLOAD_MB} MB",
                                 ),
                             )
                         }
@@ -441,7 +331,7 @@ fun OfflineAutoSubtitleDialog(
                     )
                 }
 
-                if (hasCached && !isWorking) {
+                if (existingCachedFile != null && !isWorking && !isDownloading) {
                     TextButton(
                         onClick = { launchGeneration(forceRegenerate = true) },
                         modifier = Modifier.fillMaxWidth(),
@@ -453,12 +343,11 @@ fun OfflineAutoSubtitleDialog(
         },
         confirmButton = {
             Button(
-                enabled = !isWorking && downloadState !is ModelDownloadState.Downloading &&
-                    (hasCached || (engineAvailable && downloadState is ModelDownloadState.Ready)),
+                enabled = !isWorking && !isDownloading && (existingCachedFile != null || modelReady),
                 onClick = { launchGeneration(forceRegenerate = false) },
             ) {
                 Text(
-                    text = if (hasCached) {
+                    text = if (existingCachedFile != null) {
                         stringResource(R.string.auto_subtitle_use_cached)
                     } else {
                         stringResource(R.string.auto_subtitle_generate)
@@ -471,11 +360,16 @@ fun OfflineAutoSubtitleDialog(
                 onClick = {
                     activeJob?.cancel()
                     activeJob = null
-                    onDismiss()
+                    if (isDownloading || isWorking) {
+                        isDownloading = false
+                        isWorking = false
+                    } else {
+                        onDismiss()
+                    }
                 },
             ) {
                 Text(
-                    text = if (isWorking) {
+                    text = if (isWorking || isDownloading) {
                         stringResource(R.string.cancel)
                     } else {
                         stringResource(R.string.close)
