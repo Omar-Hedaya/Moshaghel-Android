@@ -66,3 +66,8 @@
 -keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager { *; }
 -keep class dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelSaveResult { *; }
 -keep enum dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder { *; }
+
+# youtubedl-android (yt-dlp) & reflection entry point
+-keep class com.yausername.youtubedl_android.** { *; }
+-keep class dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper { *; }
+-dontwarn com.fasterxml.jackson.**

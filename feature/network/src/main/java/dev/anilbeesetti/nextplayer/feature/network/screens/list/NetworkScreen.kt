@@ -172,6 +172,20 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                         ) {
                             Text(text = stringResource(R.string.cloud_drive_pick_button))
                         }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val intent = android.content.Intent().apply {
+                                    setClassName(
+                                        netContext.packageName,
+                                        "dev.anilbeesetti.nextplayer.feature.social.SocialLinkActivity",
+                                    )
+                                }
+                                runCatching { netContext.startActivity(intent) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(text = stringResource(R.string.social_link_title))
+                        }
                         if (recentStreams.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.recent_streams_title),

@@ -1075,4 +1075,20 @@
     <string name="wifi_remote_idle_desc">شغّل خادمًا محليًا خفيفًا للتحكم في التشغيل أو إرسال الملفات عبر الشبكة.</string>
     <string name="wifi_remote_start">تشغيل الخادم</string>
     <string name="wifi_remote_stop">إيقاف الخادم</string>
+    <string name="social_link_title">تشغيل من رابط (يوتيوب / فيسبوك / ...)</string>
+    <string name="social_link_hint">ألصق رابط الفيديو</string>
+    <string name="social_quality_title">الجودة</string>
+    <string name="social_quality_best">أعلى جودة</string>
+    <string name="social_quality_audio">صوت فقط</string>
+    <string name="social_parse_button">تحليل الرابط</string>
+    <string name="social_parsing">جارٍ استخراج البث عبر yt-dlp…</string>
+    <string name="social_parse_failed">تعذّر استخراج البث من هذا الرابط</string>
+    <string name="social_play_video">تشغيل فيديو</string>
+    <string name="social_play_audio">تشغيل كصوت فقط</string>
+    <string name="social_download_button">تحميل إلى Download/Moshaghel</string>
+    <string name="social_download_failed">تعذّر التحميل</string>
+    <string name="ytdlp_update_title">تحديث محرك yt-dlp</string>
+    <string name="ytdlp_update_desc">تحديث دعم يوتيوب وفيسبوك وإنستغرام وتيك توك بدون إعادة بناء التطبيق</string>
+    <string name="ytdlp_update_done">تم تحديث yt-dlp</string>
+    <string name="ytdlp_update_failed">تعذّر تحديث yt-dlp</string>
 </resources>

@@ -218,6 +218,40 @@ private fun GeneralPreferencesScreenContent(
                     },
                 )
                 ClickablePreferenceItem(
+                    title = stringResource(R.string.ytdlp_update_title),
+                    description = stringResource(R.string.ytdlp_update_desc),
+                    icon = NextIcons.Update,
+                    enabled = !state.isBusy,
+                    onClick = {
+                        backupScope.launch {
+                            val status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    val helper = Class.forName(
+                                        "dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper",
+                                    )
+                                    val instance = helper.getField("INSTANCE").get(null)
+                                    val method = helper.getMethod(
+                                        "updateEngine",
+                                        android.content.Context::class.java,
+                                    )
+                                    method.invoke(instance, backupContext)
+                                }
+                            }
+                            Toast.makeText(
+                                backupContext,
+                                backupContext.getString(
+                                    if (status.isSuccess) {
+                                        R.string.ytdlp_update_done
+                                    } else {
+                                        R.string.ytdlp_update_failed
+                                    },
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                )
+                ClickablePreferenceItem(
                     title = stringResource(R.string.data_backup_import),
                     description = stringResource(R.string.data_backup_import_desc),
                     icon = NextIcons.ArrowDownward,

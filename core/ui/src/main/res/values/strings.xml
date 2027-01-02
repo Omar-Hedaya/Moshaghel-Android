@@ -1054,4 +1054,20 @@
     <string name="wifi_remote_idle_desc">Start a lightweight local HTTP server to control playback or send files over Wi-Fi.</string>
     <string name="wifi_remote_start">Start Server</string>
     <string name="wifi_remote_stop">Stop Server</string>
+    <string name="social_link_title">Play from Link (YouTube / Facebook / ...)</string>
+    <string name="social_link_hint">Paste video link</string>
+    <string name="social_quality_title">Quality</string>
+    <string name="social_quality_best">Best</string>
+    <string name="social_quality_audio">Audio only</string>
+    <string name="social_parse_button">Parse link</string>
+    <string name="social_parsing">Extracting stream via yt-dlp…</string>
+    <string name="social_parse_failed">Could not extract stream from this link</string>
+    <string name="social_play_video">Play Video</string>
+    <string name="social_play_audio">Play Audio Only</string>
+    <string name="social_download_button">Download to Download/Moshaghel</string>
+    <string name="social_download_failed">Download failed</string>
+    <string name="ytdlp_update_title">Update yt-dlp engine</string>
+    <string name="ytdlp_update_desc">Refresh extractor rules for YouTube, Facebook, Instagram, and TikTok</string>
+    <string name="ytdlp_update_done">yt-dlp updated</string>
+    <string name="ytdlp_update_failed">Could not update yt-dlp</string>
 </resources>

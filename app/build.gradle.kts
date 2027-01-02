@@ -88,6 +88,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
             // Picnic signature data from Bouncy Castle; SSH never negotiates Picnic.
@@ -152,6 +155,7 @@ dependencies {
     implementation(libs.accompanist.permissions)
 
     implementation(libs.github.anilbeesetti.nextlib.mediainfo)
+    implementation(libs.youtubedl.android)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)

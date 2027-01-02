@@ -41,6 +41,7 @@ sshj = "0.41.2"
 bouncyCastle = "1.80.2"
 robolectric = "4.16.1"
 nextlib = "1.12.0-rc02-0.21.0"
+youtubedlAndroid = "0.18.1"
 chardet4j = "78.1.0"
 smbj = "0.14.0"
 smbjRpc = "0.12.13"
@@ -110,6 +111,7 @@ coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version
 chardet4j = { group = "com.sigpwned", name = "chardet4j", version.ref = "chardet4j" }
 github-anilbeesetti-nextlib-media3ext = { group = "io.github.anilbeesetti", name = "nextlib-media3ext", version.ref = "nextlib" }
 github-anilbeesetti-nextlib-mediainfo = { group = "io.github.anilbeesetti", name = "nextlib-mediainfo", version.ref = "nextlib" }
+youtubedl-android = { group = "io.github.junkfood02.youtubedl-android", name = "library", version.ref = "youtubedlAndroid" }
 google-android-material = { group = "com.google.android.material", name = "material", version.ref = "androidMaterial" }
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }

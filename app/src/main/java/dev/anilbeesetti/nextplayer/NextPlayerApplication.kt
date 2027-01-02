@@ -53,6 +53,10 @@ class NextPlayerApplication :
                 )
             }
         }
+        applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            dev.anilbeesetti.nextplayer.feature.social.YtDlpHelper
+                .ensureInitialized(this@NextPlayerApplication)
+        }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
