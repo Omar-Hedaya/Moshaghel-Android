@@ -1062,4 +1062,6 @@
     <string name="frame_step_prev">إطار للخلف</string>
     <string name="frame_step_next">إطار للأمام</string>
     <string name="continue_watching_title">أكمل المشاهدة</string>
+    <string name="widget_last_video">آخر فيديو</string>
+    <string name="widget_start_record">بدء التسجيل</string>
 </resources>

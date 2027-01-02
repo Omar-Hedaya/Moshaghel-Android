@@ -1041,4 +1041,6 @@
     <string name="frame_step_prev">-1 Frame</string>
     <string name="frame_step_next">+1 Frame</string>
     <string name="continue_watching_title">Continue watching</string>
+    <string name="widget_last_video">Last Video</string>
+    <string name="widget_start_record">Record</string>
 </resources>
