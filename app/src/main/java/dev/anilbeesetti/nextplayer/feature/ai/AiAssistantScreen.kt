@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.anilbeesetti.nextplayer.core.common.GeminiModelsClient
+import dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus
 import dev.anilbeesetti.nextplayer.core.common.PlaybackAdvancedSettingsStore
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelFolder
 import dev.anilbeesetti.nextplayer.core.common.storage.MoshaghelStorageManager
@@ -85,6 +87,8 @@ fun AiAssistantScreen() {
     var isSending by remember { mutableStateOf(false) }
     var pendingAttachment by remember { mutableStateOf<AiPendingAttachment?>(null) }
 
+    val latestError by GlobalErrorBus.latestError.collectAsState()
+    val openRequest by GlobalErrorBus.openAssistantRequest.collectAsState()
     val activeModel = remember { PlaybackAdvancedSettingsStore.getGeminiModel(context) }
 
     LaunchedEffect(messages.size) {
@@ -254,6 +258,14 @@ fun AiAssistantScreen() {
                 }
             }
             sendMessage(context.getString(R.string.ai_chip_summarize_prompt))
+        }
+    }
+
+    LaunchedEffect(openRequest, latestError) {
+        val snapshot = latestError
+        if (openRequest > 0L && snapshot != null && !isSending) {
+            GlobalErrorBus.consumeOpenRequest()
+            sendMessage(snapshot.buildAiPrompt())
         }
     }
 
@@ -434,7 +446,14 @@ fun AiAssistantScreen() {
                     label = { Text(text = stringResource(R.string.ai_chip_summarize)) },
                 )
                 AssistChip(
-                    onClick = { inputText = context.getString(R.string.ai_chip_explain_error_prompt) },
+                    onClick = {
+                        val snap = latestError
+                        if (snap != null) {
+                            sendMessage(snap.buildAiPrompt())
+                        } else {
+                            inputText = context.getString(R.string.ai_chip_explain_error_prompt)
+                        }
+                    },
                     label = { Text(text = stringResource(R.string.ai_chip_explain_error)) },
                 )
                 AssistChip(

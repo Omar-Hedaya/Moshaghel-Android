@@ -526,6 +526,29 @@ private fun SocialLinkScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    val q = effectiveQuality()
+                                    val safeHost = runCatching {
+                                        Uri.parse(YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()).host.orEmpty()
+                                    }.getOrDefault("")
+                                    dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus.report(
+                                        sourceScreen = "yt-dlp / SocialLinkActivity",
+                                        errorMessage = err,
+                                        extraContext = "quality=$q, host=$safeHost",
+                                        requestOpenAssistant = true,
+                                    )
+                                    val launchIntent = context.packageManager
+                                        .getLaunchIntentForPackage(context.packageName)
+                                        ?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                                    if (launchIntent != null) {
+                                        runCatching { context.startActivity(launchIntent) }
+                                    }
+                                    onClose()
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.ai_open_in_assistant))
+                            }
+                            OutlinedButton(
+                                onClick = {
                                     val targetUrl = YtDlpHelper.extractFirstUrl(urlInput) ?: urlInput.trim()
                                     if (targetUrl.isNotBlank()) {
                                         runCatching {

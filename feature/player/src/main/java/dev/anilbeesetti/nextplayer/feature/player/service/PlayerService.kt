@@ -352,6 +352,11 @@ class PlayerService : MediaSessionService() {
                     "requestedAudio=${decoderManager.audioMode}, " +
                     "activeAudio=$activeAudioMode: ${error.message}",
             )
+            dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus.report(
+                sourceScreen = "ExoPlayer",
+                errorMessage = "${error.errorCodeName}: ${error.message.orEmpty()}",
+                extraContext = "video=${decoderManager.activeVideoMode}, audio=$activeAudioMode",
+            )
         }
     }
 

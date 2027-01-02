@@ -212,6 +212,17 @@ class MainActivity : AppCompatActivity() {
                     val navState = rememberTopLevelNavState()
                     val context = LocalContext.current
                     val scope = rememberCoroutineScope()
+                    val aiOpenRequest by dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus
+                        .openAssistantRequest
+                        .collectAsStateWithLifecycle()
+                    LaunchedEffect(aiOpenRequest) {
+                        if (aiOpenRequest > 0L) {
+                            val aiIdx = TopLevelDestination.entries.indexOf(TopLevelDestination.AI_ASSISTANT)
+                            if (aiIdx >= 0) {
+                                navState.selectedIndex = aiIdx
+                            }
+                        }
+                    }
                     var isCheckingForUpdates by remember {
                         mutableStateOf(value = false)
                     }

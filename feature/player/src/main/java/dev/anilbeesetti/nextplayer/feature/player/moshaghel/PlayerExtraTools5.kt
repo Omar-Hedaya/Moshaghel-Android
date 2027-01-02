@@ -273,8 +273,13 @@ private fun muxTracks(
             extractor.advance()
         }
         outFile
-    }.onFailure {
+    }.onFailure { err ->
         if (outFile.exists()) outFile.delete()
+        dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus.report(
+            sourceScreen = "AudioExtractor",
+            errorMessage = err.message ?: err.javaClass.simpleName,
+            extraContext = "output=${outFile.name}",
+        )
     }.also {
         if (muxerStarted) runCatching { muxer?.stop() }
         runCatching { muxer?.release() }

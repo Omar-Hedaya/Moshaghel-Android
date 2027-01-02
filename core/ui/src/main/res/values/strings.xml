@@ -1240,4 +1240,5 @@
     <string name="ai_chip_explain_error_prompt">Explain this error simply and give me steps to fix it:\n</string>
     <string name="ai_chip_translate">Translate text</string>
     <string name="ai_chip_translate_prompt">Translate the following text into clear Arabic:\n</string>
+    <string name="ai_open_in_assistant">Open in AI Assistant</string>
 </resources>

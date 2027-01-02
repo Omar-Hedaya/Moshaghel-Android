@@ -1261,4 +1261,5 @@
     <string name="ai_chip_explain_error_prompt">اشرح هذا الخطأ ببساطة وأعطني خطوات حله:\n</string>
     <string name="ai_chip_translate">ترجم نص</string>
     <string name="ai_chip_translate_prompt">ترجم النص التالي إلى عربية واضحة:\n</string>
+    <string name="ai_open_in_assistant">متابعة في المساعد الذكي</string>
 </resources>

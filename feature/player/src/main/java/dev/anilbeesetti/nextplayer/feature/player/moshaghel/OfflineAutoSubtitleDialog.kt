@@ -737,6 +737,25 @@ fun OfflineAutoSubtitleDialog(
                                 ) {
                                     Text(text = stringResource(R.string.auto_sub_diag_copy))
                                 }
+                                OutlinedButton(
+                                    onClick = {
+                                        dev.anilbeesetti.nextplayer.core.common.GlobalErrorBus.report(
+                                            sourceScreen = "OfflineAutoSubtitle / tinyasr",
+                                            errorMessage = report,
+                                            extraContext = "video=$rawTitle, source=${sourceChoice.langCode}, target=${targetLanguage.code}",
+                                            requestOpenAssistant = true,
+                                        )
+                                        val launchIntent = context.packageManager
+                                            .getLaunchIntentForPackage(context.packageName)
+                                            ?.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                                        if (launchIntent != null) {
+                                            runCatching { context.startActivity(launchIntent) }
+                                        }
+                                        onDismiss()
+                                    },
+                                ) {
+                                    Text(text = stringResource(R.string.social_ai_diagnose))
+                                }
                             }
                         }
                     }
