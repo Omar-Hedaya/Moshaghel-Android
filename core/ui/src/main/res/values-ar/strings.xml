@@ -1121,4 +1121,8 @@
     <string name="audio_crossfade_off">إيقاف</string>
     <string name="audio_mono_title">دمج الصوت (Mono)</string>
     <string name="audio_mono_desc">دمج القناتين اليسرى واليمنى في قناة واحدة للاستماع بسماعة واحدة</string>
+    <string name="shortcut_open_link">تشغيل من رابط</string>
+    <string name="merge_videos_lossless">دمج فيديوهات (بدون إعادة ترميز)</string>
+    <string name="merge_videos_need_two">اختر فيديوهين على الأقل</string>
+    <string name="merge_videos_failed">تعذّر دمج الفيديوهات (يجب أن تتطابق الصيغة)</string>
 </resources>

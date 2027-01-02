@@ -1100,4 +1100,8 @@
     <string name="audio_crossfade_off">Off</string>
     <string name="audio_mono_title">Mono audio mix</string>
     <string name="audio_mono_desc">Downmix stereo L+R channels to mono for single-earbud listening</string>
+    <string name="shortcut_open_link">Open Link</string>
+    <string name="merge_videos_lossless">Merge Videos (lossless)</string>
+    <string name="merge_videos_need_two">Please select at least 2 videos</string>
+    <string name="merge_videos_failed">Could not merge these videos (formats must match)</string>
 </resources>

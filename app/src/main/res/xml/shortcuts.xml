@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="resume_last_video"
+        android:shortcutShortLabel="@string/widget_last_video">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="dev.anilbeesetti.nextplayer.MainActivity"
+            android:targetPackage="com.omarhedaya.moshaghel" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="start_screen_record"
+        android:shortcutShortLabel="@string/widget_start_record">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.anilbeesetti.nextplayer.feature.capture.CapturePermissionActivity"
+            android:targetPackage="com.omarhedaya.moshaghel">
+            <extra
+                android:name="capture_mode"
+                android:value="record" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="open_social_link"
+        android:shortcutShortLabel="@string/shortcut_open_link">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.anilbeesetti.nextplayer.feature.social.SocialLinkActivity"
+            android:targetPackage="com.omarhedaya.moshaghel" />
+    </shortcut>
+</shortcuts>

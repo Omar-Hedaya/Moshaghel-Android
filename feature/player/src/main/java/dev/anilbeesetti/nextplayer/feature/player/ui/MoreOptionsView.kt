@@ -614,6 +614,56 @@ private fun MoreOptionsButtons(
                         },
                     )
                 }
+                item(key = R.string.merge_videos_lossless) {
+                    val mergeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+                    ) { uris ->
+                        if (uris.size < 2) {
+                            if (uris.isNotEmpty()) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.merge_videos_need_two),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            return@rememberLauncherForActivityResult
+                        }
+                        scope.launch {
+                            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                dev.anilbeesetti.nextplayer.feature.player.moshaghel
+                                    .LosslessVideoMerger.mergeVideos(
+                                        context = context,
+                                        uris = uris,
+                                    )
+                            }
+                            res.onSuccess { saved ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.storage_saved_to,
+                                        dev.anilbeesetti.nextplayer.core.common.storage
+                                            .MoshaghelStorageManager.displaySavedPath(
+                                                saved.folder,
+                                                saved.fileName,
+                                            ),
+                                    ),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.merge_videos_failed),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
+                    }
+                    MoreOptionButton(
+                        label = stringResource(R.string.merge_videos_lossless),
+                        painter = rememberVectorPainter(NextIcons.Movie),
+                        onClick = { mergeLauncher.launch(arrayOf("video/*")) },
+                    )
+                }
                 item(key = R.string.smart_capture_burst) {
                     MoreOptionButton(
                         label = stringResource(R.string.smart_capture_burst),
